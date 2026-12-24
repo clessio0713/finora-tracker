@@ -24,8 +24,9 @@ fn main() {
     let files = args.next().unwrap_or_else(|| data.clone());
     let mut app = App::open(&data).unwrap().with_clock(|| "2026-12-24T10:00:00".parse().unwrap());
     let ui = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui");
-    let srv = tiny_http::Server::http("127.0.0.1:8124").unwrap();
-    println!("http://127.0.0.1:8124");
+    let at = format!("127.0.0.1:{}", std::env::var("PORTA").unwrap_or("8124".into()));
+    let srv = tiny_http::Server::http(&*at).unwrap();
+    println!("http://{at}");
     for mut r in srv.incoming_requests() {
         let url = r.url().to_string();
         let (status, mime, body) = if let Some(cmd) = url.strip_prefix("/api/") {

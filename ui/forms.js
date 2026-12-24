@@ -1,27 +1,33 @@
 import { t, catName } from "./i18n.js";
-import { $, S, api, esc, fmt, money, plain, freq, FREQ, when, openDialog, errorText } from "./lib.js";
-import { options, occRow, badge, kindBadge, foundList, view } from "./views.js";
+import { $, S, api, esc, fmt, money, plain, freq, FREQ, when, openDialog, narrow, errorText } from "./lib.js";
+import { options, badge, kindBadge, foundList, view } from "./views.js";
 
 const val = id => $("#" + id)?.value.trim() ?? "";
 const dateInput = (id, v, attr = "") => `<input id="${id}" type="date" value="${v || ""}" placeholder="AAAA-MM-GG" ${attr}>`;
 export const nums = s => s.split(/[\s,;]+/).filter(Boolean).map(n => /^\d{1,5}$/.test(n) ? +n : 99);
-const acts = (main, extra = "") => `<p class="err" id="fErr" role="alert"></p><div class="acts">${extra}<button type="button" data-act="close">${t("close")}</button><button class="main">${main}</button></div>`;
+const acts = main => `<p class="err" id="fErr" role="alert"></p><div class="acts"><button type="button" data-act="close">${t("close")}</button><button class="main">${main}</button></div>`;
 
+/** Il modulo ha più facciate, una alla volta: così sta sempre in una schermata. */
+function showPage(k) {
+  document.querySelectorAll("#fAsk [data-page]").forEach(e => e.hidden = e.dataset.page !== k);
+  $("#fAsk > .acts").hidden = k !== "main"; $("#dlg .body").scrollTop = 0;
+}
 /** Porta l'utente sul campo da correggere. */
 function mark(field) {
   document.querySelectorAll("#fAsk [aria-invalid]").forEach(e => e.removeAttribute("aria-invalid"));
   const e = field && document.querySelector(`#fAsk #i-${CSS.escape({ category: "cat", trial_end: "trial" }[field] || field)}`);
+  const page = e?.closest("[data-page]"); if (page) showPage(page.dataset.page);
   if (e?.offsetParent) { e.setAttribute("aria-invalid", "true"); e.focus(); }
 }
 /** Finestra con un modulo: `send` parla con Rust, che valida; l'errore resta accanto ai campi. */
 export function ask(title, body, main, send) {
-  openDialog(`<h2 id="dlgT">${title}</h2><form id="fAsk" novalidate>${body}${acts(main)}</form>`);
+  openDialog(`<h2 id="dlgT">${title}</h2><form id="fAsk" novalidate><div class="body">${body}</div>${acts(main)}</form>`);
   $("#fAsk").onsubmit = async e => {
     e.preventDefault();
     const b = e.submitter; if (b) b.disabled = true;
     try { await send(); } catch (x) { if ($("#fErr")) { $("#fErr").textContent = errorText(x); mark(x.field); } } finally { if (b) b.disabled = false; }
   };
-  $("#fAsk input, #fAsk select")?.focus();
+  if (!narrow.matches) $("#fAsk input:not([type=checkbox])")?.focus();
 }
 
 export function itemForm(x, done) {
@@ -29,22 +35,25 @@ export function itemForm(x, done) {
   const old = x?.item, i = old || { name: "", kind: "subscription", flow: "out", category: "other", every: 1, unit: "m", start: S.today, autopay: true, plan: [], ...x };
   const price = old ? x.summary.price : i.amount, f = i.every + i.unit, preset = FREQ.includes(f);
   let plan = i.plan.map(r => ({ due: r.due, amount: plain(r.amount) }));
-  const body = `<div class="two"><label>${t("flow")}<select id="i-flow">${options([["out", t("expense")], ["in", t("income")]], i.flow)}</select></label><label>${t("type")}<select id="i-kind"></select></label></div>
+  const backBtn = label => `<div class="acts"><button type="button" class="main" data-go="main">${label}</button></div>`;
+  const body = `<div data-page="main" class="stack">
+    <div class="two"><label>${t("flow")}<select id="i-flow">${options([["out", t("expense")], ["in", t("income")]], i.flow)}</select></label><label>${t("type")}<select id="i-kind"></select></label></div>
     <label>${t("name")}<input id="i-name" maxlength="60" list="services" autocomplete="off" value="${esc(i.name)}"></label><datalist id="services">${S.services.map(s => `<option value="${esc(s[0])}">`).join("")}</datalist>
-    <div class="two" id="b-amount"><label>${t("amountEach")} (${S.settings.currency})<input id="i-amount" inputmode="decimal" value="${plain(price)}"></label><label id="l-freq">${t("freq")}<select id="i-freq">${options([...FREQ.map(k => [k, t("f" + k)]), ["x", t("fx")]], preset ? f : "x")}</select></label></div>
-    <div id="b-price" hidden><label>${t("priceMode")}<select id="i-pmode">${options([["from", t("priceFrom")], ["fix", t("priceFix")]], "from")}</select></label><label id="l-pfrom" style="margin-top:12px">${t("priceFrom")}${dateInput("i-pfrom", x?.summary?.next?.due || S.today)}</label></div>
+    <div class="two"><label id="l-amount">${t("amountEach")} (${S.settings.currency})<input id="i-amount" inputmode="decimal" value="${plain(price)}"></label><label id="l-freq">${t("freq")}<select id="i-freq">${options([...FREQ.map(k => [k, t("f" + k)]), ["x", t("fx")]], preset ? f : "x")}</select></label></div>
+    <div class="two" id="b-price" hidden><label>${t("priceMode")}<select id="i-pmode">${options([["from", t("priceSince")], ["fix", t("priceFix")]], "from")}</select></label><label id="l-pfrom">${t("priceFrom")}${dateInput("i-pfrom", x?.summary?.next?.due || S.today)}</label></div>
     <div class="two" id="b-every"><label>${t("every")}<input id="i-every" type="number" min="1" max="365" value="${i.every}"></label><label>${t("unit")}<select id="i-unit">${options(["d", "w", "m"].map(u => [u, t(u)]), i.unit)}</select></label></div>
     <div class="two"><label id="l-start"><span id="t-start"></span>${dateInput("i-start", i.start)}</label><label id="l-count">${t("count")}<input id="i-count" type="number" min="2" max="600" value="${i.count > 1 ? i.count : 3}"></label></div>
-    <div id="b-plan"><label class="check"><input type="checkbox" id="i-custom" ${plan.length ? "checked" : ""}>${t("usePlan")}</label><div id="plan" class="stack"></div></div>
     <label>${t("cat")}<select id="i-cat"></select></label>
-    <label class="check"><input type="checkbox" id="i-auto" ${i.autopay ? "checked" : ""}>${t("autopay")}</label>
-    <label class="check" id="l-already"><input type="checkbox" id="i-already" checked>${t("already")}</label>
-    <details ${old && (i.url || i.note || i.remind || i.trial_end || i.cancel_url || i.low_use) ? "open" : ""}><summary>${t("more")}</summary>
-      <div class="only-sub"><label>${t("trialEnd")}${dateInput("i-trial", i.trial_end)}</label></div>
-      <label>${t("url")}<input id="i-url" type="url" value="${esc(i.url)}" placeholder="https://"></label>
-      <div class="only-sub stack"><label>${t("cancelUrl")}<input id="i-curl" type="url" value="${esc(i.cancel_url)}" placeholder="https://"></label><label class="check"><input type="checkbox" id="i-low" ${i.low_use ? "checked" : ""}>${t("low")}</label></div>
-      <label>${t("ownRemind")}<input id="i-remind" value="${i.remind ? i.remind.join(", ") : ""}" placeholder="${t("remindHint")}"></label>
-      <label>${t("note")}<textarea id="i-note" rows="2" maxlength="1000">${esc(i.note)}</textarea></label></details>`;
+    <div><label class="check"><input type="checkbox" id="i-auto" ${i.autopay ? "checked" : ""}>${t("autopay")}</label>
+    <label class="check" id="l-already"><input type="checkbox" id="i-already" checked>${t("already")}</label></div>
+    <div class="tools"><button type="button" class="small" data-go="more">${t("more")}</button><button type="button" class="small" id="b-plan" data-go="plan">${t("planBtn")}</button></div></div>
+  <div data-page="plan" class="stack" hidden><label class="check"><input type="checkbox" id="i-custom" ${plan.length ? "checked" : ""}>${t("usePlan")}</label><div id="plan" class="stack"></div>${backBtn(t("planDone"))}</div>
+  <div data-page="more" class="stack" hidden>
+    <div class="two"><label class="only-sub">${t("trialEnd")}${dateInput("i-trial", i.trial_end)}</label><label>${t("ownRemind")}<input id="i-remind" value="${i.remind ? i.remind.join(", ") : ""}" placeholder="${t("remindHint")}"></label></div>
+    <label>${t("url")}<input id="i-url" type="url" value="${esc(i.url)}" placeholder="https://"></label>
+    <label class="only-sub">${t("cancelUrl")}<input id="i-curl" type="url" value="${esc(i.cancel_url)}" placeholder="https://"></label>
+    <label>${t("note")}<textarea id="i-note" rows="2" maxlength="1000">${esc(i.note)}</textarea></label>
+    <label class="check only-sub"><input type="checkbox" id="i-low" ${i.low_use ? "checked" : ""}>${t("low")}</label>${backBtn(t("backTo"))}</div>`;
 
   ask(t(old ? "edit" : "add"), body, t("save"), async () => {
     const kind = val("i-kind"), custom = kind === "instalment" && $("#i-custom").checked, fr = val("i-freq");
@@ -86,13 +95,14 @@ export function itemForm(x, done) {
   }
   function sync() {
     const k = val("i-kind"), custom = k === "instalment" && $("#i-custom").checked;
-    $("#l-freq").hidden = k === "single"; $("#b-every").hidden = k === "single" || val("i-freq") !== "x"; $("#l-count").hidden = k !== "instalment"; $("#b-plan").hidden = k !== "instalment"; $("#b-amount").hidden = custom;
+    $("#l-freq").hidden = k === "single"; $("#b-every").hidden = k === "single" || val("i-freq") !== "x"; $("#l-count").hidden = k !== "instalment"; $("#b-plan").hidden = k !== "instalment"; $("#l-amount").hidden = custom;
     document.querySelectorAll(".only-sub").forEach(e => e.hidden = k !== "subscription");
     $("#t-start").textContent = t(k === "single" ? "date" : k === "subscription" ? "startSub" : "start");
     $("#l-already").hidden = !!old || $("#i-auto").checked || val("i-start") >= S.today;
     $("#b-price").hidden = !old || custom || k === "single" || val("i-amount") === plain(price); $("#l-pfrom").hidden = val("i-pmode") !== "from";
   }
   kinds(); drawPlan(); sync();
+  $("#fAsk").onclick = e => { const g = e.target.closest("[data-go]"); if (g) { showPage(g.dataset.go); if (g.dataset.go === "plan" && !$("#i-custom").checked) { $("#i-custom").checked = true; drawPlan(); } sync(); } };
   $("#fAsk").oninput = e => {
     const id = e.target.id;
     if (id === "i-flow") kinds();
@@ -106,21 +116,33 @@ export function itemForm(x, done) {
   };
 }
 
-export async function itemDialog(id) {
+let face = ""; // facciata aperta della scheda: riepilogo, scadenze, storico, prezzi
+export async function itemDialog(id, show = "") {
+  face = show;
   const x = await api("item", { id }), { item: i, summary: s } = x, n = s.next, sub = i.kind === "subscription", stopped = !!i.end;
-  const cat = S.categories.find(c => c.id === i.category), plan = i.plan.length > 0;
-  const line = o => occRow(o, { act: false }).replace("</li>", o.paid_on ? `<button class="small" data-act="unpay" data-id="${i.id}" data-due="${o.due}">${t("undoPay")}</button></li>` : o.status === "paid" ? "</li>" : `<button class="small" data-act="payForm" data-id="${i.id}" data-due="${o.due}" data-amount="${o.amount}">${t("recPay")}</button></li>`);
-  openDialog(`<h2 id="dlgT">${esc(i.name)}</h2><div class="big" style="font-size:40px">${i.flow === "in" ? "+" : ""}${money(n?.amount ?? s.price)}</div>
-    <p class="bits">${kindBadge(i)}${s.overdue ? `<span class="badge overdue">${t("nLate", s.overdue)}</span>` : n ? badge(n) : ""}</p><p>${freq(i)} · ${esc(catName(cat))}${i.autopay ? " · " + t("auto") : ""}</p><p>${n ? `${t(sub ? "renews" : "dueOn", fmt(n.due, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}, ${when(n.due)}` : stopped ? t("cancelledOn", fmt(i.end)) : t("done")}</p>
-    ${i.trial_end && i.trial_end >= S.today ? `<p class="tip">${esc(t("trialEnds", i.name, when(i.trial_end)))}</p>` : ""}
-    ${s.progress?.of > 1 ? `<p>${t("nPaid", s.progress.paid, s.progress.of)}, ${t("toPay", money(s.progress.left))}</p><div class="bar"><i style="width:${s.progress.paid / s.progress.of * 100}%"></i></div>` : i.kind === "single" ? "" : `<p>${t("y12")}: <b>${money(s.yearly)}</b></p>`}
-    ${i.note ? `<p class="tip" style="white-space:pre-wrap;margin-top:8px">${esc(i.note)}</p>` : ""}
-    <div class="tools" style="margin-top:12px">${i.url ? `<button data-act="site" data-url="${esc(i.url)}">${t("site")}</button>` : ""}${i.cancel_url ? `<button data-act="site" data-url="${esc(i.cancel_url)}">${t("cancelSite")}</button>` : ""}</div>
-    ${x.ahead.length ? `<details ${s.overdue ? "" : "open"}><summary>${t("ahead")}</summary><ul>${x.ahead.map(line).join("")}</ul></details>` : ""}
-    <details ${s.overdue ? "open" : ""}><summary>${t("history")}</summary>${s.overdue > 1 ? `<button class="small" data-act="settle" data-id="${i.id}">${t("settle")}</button>` : ""}${x.history.length ? `<ul>${x.history.map(line).join("")}</ul>` : `<p class="mute">${t("none")}</p>`}</details>
-    ${plan || i.kind === "single" ? "" : `<details><summary>${t("priceHist")}</summary><ul>${i.prices.map((p, k) => `<li class="row"><span class="grow">${k ? `${t("fromDay")} ${fmt(p.from)}` : t("fromStart")}</span><span class="amt">${money(p.amount)}</span>${k ? `<button class="small" data-act="delPrice" data-id="${i.id}" data-from="${p.from}" aria-label="${t("del")}">×</button>` : ""}</li>`).join("")}</ul><button class="small" data-act="priceForm" data-id="${i.id}" data-from="${n?.due || S.today}">${t("newPrice")}</button></details>`}
-    <div class="acts"><button data-act="close">${t("close")}</button><button class="danger" data-act="del" data-id="${i.id}">${t("del")}</button>${i.kind === "single" ? "" : stopped ? `<button data-act="resume" data-id="${i.id}">${t("resume")}</button>` : `<button data-act="stopForm" data-id="${i.id}">${t("stop")}</button>`}<button class="main" data-act="editItem" data-id="${i.id}">${t("edit")}</button></div>`);
+  const cat = S.categories.find(c => c.id === i.category), one = i.kind === "single", prices = !one && !i.plan.length;
+  const line = o => `<li class="row pay"><span class="grow"><b>${fmt(o.due)}</b><span class="bits">${o.status === "due" && o.due !== S.today ? "" : badge(o)}<small>${o.paid_on ? t("paidOn", fmt(o.paid_on)) : o.status === "paid" ? "" : when(o.due)}${o.of > 1 ? ` ${o.n + 1}/${o.of}` : ""}</small></span></span><span class="amt">${money(o.amount)}</span>${o.paid_on ? `<button class="small" data-act="unpay" data-id="${i.id}" data-due="${o.due}" aria-label="${t("undoPay")}">${t("undo")}</button>` : o.status === "paid" ? "" : `<button class="small" data-act="payForm" data-id="${i.id}" data-due="${o.due}" data-amount="${o.amount}" aria-label="${t("recPay")}">${t("regPay")}</button>`}</li>`;
+  const list = v => v.length ? `<ul>${v.map(line).join("")}</ul>` : `<p class="mute">${t("none")}</p>`;
+  if (show) {
+    const [title, body] = {
+      ahead: () => [t("ahead"), list(x.ahead)],
+      history: () => [t("history"), (s.overdue > 1 ? `<button class="small" data-act="settle" data-id="${i.id}">${t("settle")}</button>` : "") + list(x.history)],
+      prices: () => [t("priceHist"), `<ul>${i.prices.map((p, k) => `<li class="row"><span class="grow">${k ? `${t("fromDay")} ${fmt(p.from)}` : t("fromStart")}</span><span class="amt">${money(p.amount)}</span>${k ? `<button class="small" data-act="delPrice" data-id="${i.id}" data-from="${p.from}" aria-label="${t("del")}">×</button>` : ""}</li>`).join("")}</ul><button class="small" data-act="priceForm" data-id="${i.id}" data-from="${n?.due || S.today}">${t("newPrice")}</button>`],
+    }[show]();
+    return openDialog(`<h2 id="dlgT">${esc(i.name)}: ${title.toLowerCase()}</h2><div class="body">${body}</div><div class="acts"><button data-act="open" data-id="${i.id}">${t("backTo")}</button></div>`);
+  }
+  const go = (k, label, c = "") => `<button data-act="face" data-id="${i.id}" data-k="${k}">${label}${c && ` <span class="mute">${c}</span>`}</button>`;
+  openDialog(`<h2 id="dlgT">${esc(i.name)}</h2><div class="body stack"><div><div class="big">${i.flow === "in" ? "+" : ""}${money(n?.amount ?? s.price)}</div>
+    <p class="bits">${kindBadge(i)}${s.overdue ? `<span class="badge overdue">${t("nLate", s.overdue)}</span>` : n ? badge(n) : ""}</p></div>
+    <div><p>${freq(i)} · ${esc(catName(cat))}${i.autopay ? " · " + t("auto") : ""}</p><p>${n ? `${t(sub ? "renews" : "dueOn", fmt(n.due, { weekday: "short", day: "numeric", month: "long", year: "numeric" }))}, ${when(n.due)}` : stopped ? t("cancelledOn", fmt(i.end)) : t("done")}</p>
+    ${s.progress?.of > 1 ? `<p>${t("nPaid", s.progress.paid, s.progress.of)}, ${t("toPay", money(s.progress.left))}</p><div class="bar"><i style="width:${s.progress.paid / s.progress.of * 100}%"></i></div>` : one ? "" : `<p>${t("y12")}: <b>${money(s.yearly)}</b></p>`}</div>
+    ${i.trial_end && i.trial_end >= S.today ? `<p class="tip">${esc(t("trialEnds", i.name, when(i.trial_end)))}</p>` : ""}${i.note ? `<p class="tip note">${esc(i.note)}</p>` : ""}
+    ${i.url || i.cancel_url ? `<div class="tools">${i.url ? `<button class="small" data-act="site" data-url="${esc(i.url)}">${t("site")}</button>` : ""}${i.cancel_url ? `<button class="small" data-act="site" data-url="${esc(i.cancel_url)}">${t("cancelSite")}</button>` : ""}</div>` : ""}
+    <div class="menu">${x.ahead.length ? go("ahead", t("ahead")) : ""}${go("history", t("history"), s.overdue ? t("nLate", s.overdue) : "")}${prices ? go("prices", t("priceHist")) : ""}</div></div>
+    <div class="acts even"><button class="danger" data-act="del" data-id="${i.id}">${t("del")}</button>${one ? "" : stopped ? `<button data-act="resume" data-id="${i.id}">${t("resume")}</button>` : `<button data-act="stopForm" data-id="${i.id}">${t("stop")}</button>`}<button data-act="close">${t("close")}</button><button class="main" data-act="editItem" data-id="${i.id}">${t("edit")}</button></div>`);
 }
+/** Dopo un'azione la scheda resta sulla facciata in cui eri. */
+export const sameFace = id => itemDialog(id, face);
 
 export function catForm(c, done) {
   ask(c ? esc(catName(c)) : t("newCat"), `<label>${t("name")}<input id="k-name" maxlength="40" value="${esc(c?.name)}" placeholder="${esc(c ? catName(c) : "")}"></label>

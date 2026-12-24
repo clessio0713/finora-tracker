@@ -1,7 +1,7 @@
 import { t, setLang } from "./i18n.js";
-import { $, S, api, esc, plain, addDays, addMonths, toast, errorText, closeDialog, initDialog } from "./lib.js";
+import { $, S, api, esc, plain, addDays, addMonths, toast, errorText, narrow, panes, showPane, refreshPane, onBack, closeDialog, initDialog } from "./lib.js";
 import { view, render, itemRows, compare, options } from "./views.js";
-import { ask, itemForm, itemDialog, catForm, customForm, showFound, nums, val, dateInput } from "./forms.js";
+import { ask, itemForm, itemDialog, sameFace, catForm, customForm, showFound, nums, val, dateInput } from "./forms.js";
 
 const ICONS = {
   home: "M4 11 12 4l8 7v9h-5v-6H9v6H4z", calendar: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5", items: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", stats: "M5 20v-7M12 20V5M19 20v-10",
@@ -34,22 +34,35 @@ async function draw() {
   try {
     const html = await render(tab);
     if (me !== turn) return; // nel frattempo l'utente ha cambiato schermata
-    $("#view").innerHTML = html; $("#view").dataset.tab = tab;
+    $("#view").innerHTML = html; $("#view").dataset.tab = tab; tiles();
     if (focus && focus !== "view") document.getElementById(focus)?.focus();
   } catch (e) { if (me === turn) $("#view").innerHTML = `<p class="err empty">${esc(errorText(e))}</p>`; }
 }
+/** Sul telefono le sezioni diventano riquadri con il dato più utile; il resto si apre con un tocco. */
+function tiles() {
+  panes.clear();
+  if (narrow.matches) for (const e of document.querySelectorAll("#view section[data-k]")) {
+    const h = e.querySelector("h2"), k = e.dataset.k;
+    h.remove(); panes.set(k, { title: h.innerHTML, html: e.innerHTML });
+    e.outerHTML = `<button class="tile ${e.className}" data-act="pane" data-k="${k}"><b>${h.innerHTML}</b><span>${esc(e.dataset.hint)}</span></button>`;
+  }
+  // I riquadri riempiono lo schermo senza diventare enormi.
+  const g = $("#view>.grid,#view>.cols"); if (g) g.style.maxHeight = narrow.matches ? Math.ceil(g.children.length / 2) * 100 + "px" : "";
+  refreshPane();
+}
+narrow.addEventListener("change", () => S.version && draw());
 const refresh = async () => { await boot(); await draw(); };
 const done = async (msg = t("saved")) => { closeDialog(); await refresh(); if (msg) toast(msg); };
 function go(k, push = true) {
   if (k === tab && push) return;
   tab = k; look(); if (push) history.pushState({ tab }, "");
-  draw(); scrollTo(0, 0);
+  draw(); $("#view").scrollTop = 0; scrollTo(0, 0);
 }
 /** Dopo un'azione dentro la scheda di una voce, la scheda resta aperta e aggiornata. */
-const stay = async id => { await refresh(); if ($("#dlg").open) await itemDialog(id); };
+const stay = async id => { await refresh(); if ($("#dlg").open) await sameFace(id); };
 
 const A = {
-  go: d => go(d.to), close: closeDialog, add: () => itemForm(null, async () => { await done(); if (S.settings.notify) await api("allow_notices"); }), // il permesso serve ora che c'è qualcosa da ricordare
+  go: d => { if ($("#dlg").open) $("#dlg").close(); go(d.to); }, close: closeDialog, pane: d => showPane(d.k), face: d => itemDialog(d.id, d.k), add: () => itemForm(null, async () => { await done(); if (S.settings.notify) await api("allow_notices"); }), // il permesso serve ora che c'è qualcosa da ricordare
   open: d => itemDialog(d.id),
   editItem: async d => itemForm(await api("item", { id: d.id }), () => done()),
   custom: () => customForm(() => done()), cat: d => catForm(S.categories.find(c => c.id === d.id), () => done()),
@@ -94,16 +107,18 @@ document.addEventListener("submit", async e => {
   const err = (id, x) => $("#" + id).textContent = x ? errorText(x) : "";
   if (e.target.id === "fMail") { e.preventDefault(); if (val("mail")) { showFound(await api("read_email", { text: $("#mail").value })); } }
   if (e.target.id === "fCmp") { e.preventDefault(); try { $("#cmp").innerHTML = await compare(); err("cmpErr"); } catch (x) { err("cmpErr", x); } }
-  if (e.target.id === "fSet") {
+  if (e.target.classList.contains("set")) {
     e.preventDefault();
-    const s = { ...S.settings, lang: val("s-lang"), currency: val("s-currency"), theme: val("s-theme"), accent: val("s-accent"), notify: $("#s-notify").checked, remind: nums(val("s-remind")), remind_hour: +val("s-hour") };
+    const has = id => $("#s-" + id) && e.target.contains($("#s-" + id)), s = { ...S.settings };
+    if (has("lang")) Object.assign(s, { lang: val("s-lang"), currency: val("s-currency"), theme: val("s-theme"), accent: val("s-accent") });
+    if (has("notify")) Object.assign(s, { notify: $("#s-notify").checked, remind: nums(val("s-remind")), remind_hour: +val("s-hour") });
     try {
-      if (s.notify && !await api("allow_notices").catch(() => true)) s.notify = false;
-      S.settings = await api("save_settings", { settings: s, budget: val("s-budget") }); await refresh(); toast(t("saved"));
-    } catch (x) { err("setErr", x); }
+      if (has("notify") && s.notify && !await api("allow_notices").catch(() => true)) s.notify = false;
+      S.settings = await api("save_settings", { settings: s, budget: has("budget") ? val("s-budget") : null }); await refresh(); toast(t("saved"));
+    } catch (x) { e.target.querySelector(".err").textContent = errorText(x); }
   }
 });
-addEventListener("popstate", e => { if ($("#dlg").open) { history.state?.dlg || $("#dlg").close(); } if (e.state?.tab && e.state.tab !== tab) go(e.state.tab, false); });
+addEventListener("popstate", e => { onBack(e.state); if (e.state?.tab && e.state.tab !== tab) go(e.state.tab, false); });
 matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => S.version && look());
 // Riaperta il giorno dopo, l'app deve mostrare il giorno giusto.
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#dlg").open) refresh().catch(() => {}); });

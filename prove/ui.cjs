@@ -5,7 +5,7 @@ fs.writeFileSync(path.join(files, 'a.eml'), 'From: Musica Srl <a@b.it>\r\nDate: 
 const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files], { stdio: 'inherit' });
 (async () => {
   for (let i = 0; i < 50 && !await fetch('http://127.0.0.1:8124/').catch(() => 0); i++) await new Promise(r => setTimeout(r, 100));
-  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'it-IT' }), p = await c.newPage(), errors = [];
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1280, height: 900 }, locale: 'it-IT' }), p = await c.newPage(), errors = [];
   p.setDefaultTimeout(4000);
   p.on('pageerror', e => errors.push('' + e)); p.on('console', m => m.type() === 'error' && !/400|favicon/.test(m.text()) && errors.push(m.text()));
   const btn = (n, o = {}) => p.getByRole('button', { name: n, exact: true, ...o }).first();
@@ -14,13 +14,13 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
   const shot = n => shots && p.screenshot({ path: path.join(shots, n + '.png'), fullPage: true });
   const step = async (n, f) => { try { await f(); console.log('ok  ', n); } catch (e) { console.log('NO  ', n, '\n', e.message.slice(0, 700)); process.exitCode = 1; if (shots) await p.screenshot({ path: path.join(shots, 'errore.png') }); await p.evaluate(() => document.querySelector('#dlg').open && document.querySelector('#dlg').close()); } };
   const fill = (id, v) => p.fill('#i-' + id, v);
-  const save = async () => { await p.evaluate(() => document.querySelector('#view').firstElementChild.dataset.old = 1); await p.click('#dlg .main'); await p.waitForFunction(() => !document.querySelector('#dlg').open && !document.querySelector('[data-old]')); };
+  const save = async () => { await p.evaluate(() => document.querySelector('#view').firstElementChild.dataset.old = 1); await p.click('#dlg form > .acts .main'); await p.waitForFunction(() => !document.querySelector('#dlg').open && !document.querySelector('[data-old]')); };
   await p.goto('http://127.0.0.1:8124/', { timeout: 20000 });
 
   await step('abbonamento con servizio noto, errore accanto ai campi', async () => {
     await btn('Aggiungi').click(); await fill('name', 'netflix'); await fill('amount', 'boh'); await fill('start', '2026-10-10');
     assert.equal(await p.inputValue('#i-cat'), 'video');
-    await p.click('#dlg .main'); await p.waitForFunction(() => document.querySelector('#fErr').textContent);
+    await p.click('#dlg form > .acts .main'); await p.waitForFunction(() => document.querySelector('#fErr').textContent);
     assert.match(await text('#fErr'), /Importo non valido/); assert.equal(await p.evaluate(() => document.activeElement.id + document.activeElement.getAttribute('aria-invalid')), 'i-amounttrue'); await fill('amount', '12,99'); await save();
     await nav('items'); assert.match(await text('#rows'), /netflix[\s\S]*12,99/i);
   });
@@ -29,11 +29,11 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
     assert.match(await text('#rows'), /Lavoro[\s\S]*\+1\.?500,00/);
   });
   await step('rate personalizzate calcolate da Rust', async () => {
-    await btn('Aggiungi').click(); await p.selectOption('#i-kind', 'instalment'); await fill('name', 'Divano'); await fill('start', '2026-12-31'); await fill('count', '3'); await p.check('#i-custom');
+    await btn('Aggiungi').click(); await p.selectOption('#i-kind', 'instalment'); await fill('name', 'Divano'); await fill('start', '2026-12-31'); await fill('count', '3'); await p.click('#b-plan');
     await p.fill('#p-total', '1000'); await p.fill('#p-dep', '100'); await p.click('#p-make'); await p.waitForSelector('.plan');
     const v = await p.$$eval('.plan', r => r.map(x => [x.children[0].value, x.children[1].value]));
     assert.deepEqual(v, [['2026-12-31', '100,00'], ['2027-01-31', '450,00'], ['2027-02-28', '450,00']]);
-    await p.locator('.plan input').nth(3).fill('500'); await save(); assert.match(await text('#rows'), /Divano[\s\S]*0 di 3[\s\S]*1\.?050,00/);
+    await p.locator('.plan input').nth(3).fill('500'); await p.click('[data-page=plan] [data-go=main]'); await save(); assert.match(await text('#rows'), /Divano[\s\S]*0 di 3[\s\S]*1\.?050,00/);
   });
   await step('bolletta in ritardo, pagamento e annullamento', async () => {
     await btn('Aggiungi').click(); await p.selectOption('#i-kind', 'recurring'); await fill('name', 'Luce'); await fill('amount', '60'); await p.selectOption('#i-freq', '2m'); await fill('start', '2026-10-20'); await p.uncheck('#i-already'); await save();
@@ -44,7 +44,7 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
   });
   await step('aumento di prezzo e storico', async () => {
     await nav('items'); await p.getByText('netflix', { exact: true }).click(); await btn('Modifica').click(); await fill('amount', '15,99'); assert(await p.isVisible('#b-price')); await fill('pfrom', '2027-01-10'); await save();
-    await p.getByText('netflix', { exact: true }).click(); await p.getByText('Storico dei prezzi').click(); assert.match(await text('#dlg'), /dall'inizio[\s\S]*12,99[\s\S]*10 gen 2027[\s\S]*15,99/);
+    await p.getByText('netflix', { exact: true }).click(); await p.getByText('Storico dei prezzi').click(); await p.waitForFunction(() => /storico dei prezzi/.test(document.querySelector('#dlgT').innerText)); assert.match(await text('#dlg'), /dall'inizio[\s\S]*12,99[\s\S]*10 gen 2027[\s\S]*15,99/);
     await p.keyboard.press('Escape'); await nav('home'); assert.match(await text('#view'), /da 12,99[\s\S]*23%/);
   });
   await step('codice nei testi mostrato come testo', async () => {
@@ -56,7 +56,7 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
     await p.getByText('Divano', { exact: true }).click(); await btn('Elimina').click(); await p.waitForFunction(() => !document.querySelector('#rows').innerText.includes('Divano')); await p.locator('#toast button').click(); await p.waitForFunction(() => document.querySelector('#rows').innerText.includes('Divano'));
   });
   await step('disdetta e riattivazione', async () => {
-    await p.getByText('netflix', { exact: true }).click(); await btn('Segna come disdetto').click(); await p.click('#dlg .main'); await btn('Riattiva').waitFor(); await btn('Riattiva').click(); await btn('Segna come disdetto').waitFor(); await p.locator('#dlg').getByRole('button', { name: 'Chiudi' }).click();
+    await p.getByText('netflix', { exact: true }).click(); await btn('Disdetto').click(); await p.click('#dlg .main'); await btn('Riattiva').waitFor(); await btn('Riattiva').click(); await btn('Disdetto').waitFor(); await p.locator('#dlg').getByRole('button', { name: 'Chiudi' }).click();
   });
   await step('ricerca, filtro, ordine', async () => {
     await p.selectOption('#kind', 'in'); assert.equal(await p.locator('#rows li').count(), 1); await p.selectOption('#kind', ''); await p.selectOption('#sort', 'cost'); assert.match(await p.locator('#rows li').first().innerText(), /Divano/); await p.selectOption('#sort', 'next');
@@ -82,16 +82,16 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
   });
   await step('categoria nuova, limite, budget, riquadri', async () => {
     await btn('Nuova categoria').click(); await p.fill('#k-name', 'Animali'); await p.fill('#k-budget', '50'); await save(); assert.match(await text('#view'), /Animali[\s\S]*50,00/);
-    await p.fill('#s-budget', '100'); await p.locator('#fSet .main').click(); await p.waitForFunction(() => /Salvato/.test(document.querySelector('#toast').innerText)); await nav('home'); assert.match(await text('#view'), /Tutte le uscite[\s\S]*100,00/);
+    await p.fill('#s-budget', '100'); await p.locator('#fBudget .main').click(); await p.waitForFunction(() => /Salvato/.test(document.querySelector('#toast').innerText)); await nav('home'); assert.match(await text('#view'), /Tutte le uscite[\s\S]*100,00/);
     await btn('Personalizza').click(); await p.uncheck('#w-tips'); await btn('Sposta su: Budget del mese').click(); await save(); await p.waitForFunction(() => !/Dove puoi risparmiare/.test(document.querySelector('#view').innerText)); const h = await p.$$eval('.grid h2', x => x.map(e => e.innerText)); assert(h.indexOf('Budget del mese') < h.indexOf('Prossimi 30 giorni'), h.join());
   });
   await step('Indietro chiude la finestra, poi cambia scheda', async () => {
     await nav('items'); await p.getByText('Luce', { exact: true }).click(); await p.waitForSelector('#dlg[open]'); await p.goBack(); await p.waitForFunction(() => !document.querySelector('#dlg').open); assert(await p.locator('#n-items[aria-current]').count()); await p.goBack(); await p.waitForFunction(() => document.querySelector('#n-home').hasAttribute('aria-current'));
   });
-  const sizes = async tag => { for (const w of [320, 390, 820, 1280]) { await p.setViewportSize({ width: w, height: 900 }); for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); await p.waitForTimeout(60); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(o <= 0, `${tag} ${k} a ${w}: ${o}px`); if (w === 390 || w === 1280) await shot(`${tag}-${k}-${w}`); } } };
+  const sizes = async tag => { for (const w of [320, 390, 899, 900, 1280]) { await p.setViewportSize({ width: w, height: 900 }); for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); await p.waitForTimeout(60); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(o <= 0, `${tag} ${k} a ${w}: ${o}px`); if (w === 390 || w === 1280) await shot(`${tag}-${k}-${w}`); } } };
   await step('nessuno scorrimento orizzontale, tema scuro di serie', () => sizes('scuro'));
   await step('inglese, tema chiaro, colore', async () => {
-    await p.selectOption('#s-lang', 'en'); await p.selectOption('#s-theme', 'light'); await p.fill('#s-accent', '#7c3aed'); await p.locator('#fSet .main').click(); await p.waitForFunction(() => document.documentElement.lang === 'en' && document.documentElement.dataset.theme === 'light'); assert.equal(await text('h1'), 'Settings');
+    await p.selectOption('#s-lang', 'en'); await p.selectOption('#s-theme', 'light'); await p.fill('#s-accent', '#7c3aed'); await p.locator('#fLook .main').click(); await p.waitForFunction(() => document.documentElement.lang === 'en' && document.documentElement.dataset.theme === 'light'); assert.equal(await text('h1'), 'Settings');
     assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--on-accent')), '#fff'); await sizes('chiaro-en');
     for (const k of ['home', 'calendar', 'items', 'stats']) { await nav(k); assert(!/\b(Aggiungi|Uscite|Prossim|Categorie)\b/.test(await text('#view')), k); }
   });
@@ -109,12 +109,12 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
     });
     let seen = 0;
     for (const theme of ['dark', 'light']) for (const accent of ['#2563eb', '#ffd23f', '#0b0b12', '#ffffff']) {
-      await nav('settings'); await p.selectOption('#s-theme', theme); await p.fill('#s-accent', accent); await p.locator('#fSet .main').click(); await p.waitForFunction(([t, a]) => document.documentElement.dataset.theme === t && document.documentElement.style.getPropertyValue('--accent') === a, [theme, accent]);
+      await nav('settings'); await p.selectOption('#s-theme', theme); await p.fill('#s-accent', accent); await p.locator('#fLook .main').click(); await p.waitForFunction(([t, a]) => document.documentElement.dataset.theme === t && document.documentElement.style.getPropertyValue('--accent') === a, [theme, accent]);
       for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); const r = await audit(); seen += r.seen; assert.deepEqual(r.bad, [], `${theme} ${accent} ${k}`); }
       await nav('items'); await p.locator('#rows').getByText('Luce', { exact: true }).click(); await p.waitForSelector('#dlg[open]'); await p.waitForTimeout(200); assert.deepEqual((await audit()).bad, [], `${theme} ${accent} scheda`); await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
     }
     console.log('     testi controllati:', seen); assert(seen > 1500);
-    await nav('settings'); await p.selectOption('#s-theme', 'dark'); await p.fill('#s-accent', '#2563eb'); await p.locator('#fSet .main').click(); await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.style.getPropertyValue('--accent') === '#2563eb');
+    await nav('settings'); await p.selectOption('#s-theme', 'dark'); await p.fill('#s-accent', '#2563eb'); await p.locator('#fLook .main').click(); await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.style.getPropertyValue('--accent') === '#2563eb');
   });
   await step('ogni controllo ha un nome', async () => {
     for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); const bad = await p.$$eval('button,input,select,textarea', e => e.filter(x => x.offsetParent && !x.innerText?.trim() && !x.getAttribute('aria-label') && !x.labels?.length).map(x => x.outerHTML.slice(0, 90))); assert.deepEqual(bad, []); }

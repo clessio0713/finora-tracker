@@ -93,3 +93,9 @@ I colori sono variabili CSS in cima a `ui/style.css`. Il tema di serie è quello
 | Scaduto | rosa `#FB7185` | `#BE123C` |
 
 Il ciano `#06B6D4` e il viola `#8B5CF6` del marchio, usati come testo, non arrivano a 4,5:1 in tutti i casi: per i testi si usano le varianti in tabella, più chiare o più scure. Ogni stato ha anche una parola e un segno, mai solo un colore. L'utente può cambiare il colore principale: i testi si adattano per restare a 4,5:1, e `prove/ui.cjs` lo controlla su ogni schermata.
+
+### Telefono: tutto in una schermata
+
+Sotto i 900 px di larghezza nessuna pagina scorre. Le sezioni diventano riquadri con il dato più utile e si aprono in una finestra; titolo e pulsanti di una finestra restano sempre fermi. Il modulo di una voce ha tre facciate (dati, rate personalizzate, altre opzioni), una alla volta. Scorrono solo gli elenchi che crescono con i dati: voci, scadenze, storico, categorie.
+
+`prove/telefono.cjs` lo controlla a 360×640, 360×738 e 412×915: niente da scorrere, niente fuori schermo, nessun menu o data troncati, nessun pulsante schiacciato, «Salva» visibile anche con la tastiera aperta.

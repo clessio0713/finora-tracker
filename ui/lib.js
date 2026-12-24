@@ -50,15 +50,28 @@ export function toast(msg, undo) {
   clearTimeout(toast.t); toast.t = setTimeout(() => b.hidden = true, 7000);
 }
 
-// Il tasto Indietro del telefono chiude la finestra invece di uscire dall'app.
-export function openDialog(html) {
+// Sul telefono ogni sezione di pagina diventa un riquadro che si apre in una finestra: niente pagine da scorrere.
+export const narrow = matchMedia("(max-width:899px)");
+export const panes = new Map();
+let pane = null, back = null; // riquadro visibile; riquadro a cui tornare
+/** Titolo e pulsanti restano fermi: se proprio serve, scorre solo `.body`. */
+export function openDialog(html, key = null) {
   const d = $("#dlg");
+  back = key ? null : pane || back; pane = key;
   document.body.append($("#toast"));
   d.innerHTML = html;
   if (!d.open) { d.showModal(); history.pushState({ ...history.state, dlg: true }, ""); }
-  d.scrollTop = 0;
+  // Il fuoco sul titolo: su un campo aprirebbe subito la tastiera.
+  const h = $("#dlgT"); h.tabIndex = -1; h.focus();
 }
-export const closeDialog = () => { if ($("#dlg").open) $("#dlg").close(); };
+export const showPane = k => openDialog(`<h2 id="dlgT">${panes.get(k).title}</h2><div class="body pane">${panes.get(k).html}</div><div class="acts"><button data-act="close">${t("close")}</button></div>`, k);
+export const refreshPane = () => { if ($("#dlg").open && pane && panes.has(pane)) showPane(pane); };
+export const closeDialog = () => { if (back && panes.has(back)) showPane(back); else if ($("#dlg").open) $("#dlg").close(); };
+// Il tasto Indietro del telefono torna al riquadro o chiude la finestra, invece di uscire dall'app.
+export function onBack(state) {
+  if (!$("#dlg").open || state?.dlg) return;
+  if (back && panes.has(back)) { history.pushState({ ...state, dlg: true }, ""); showPane(back); } else $("#dlg").close();
+}
 export function initDialog() {
-  $("#dlg").addEventListener("close", () => { document.body.append($("#toast")); if (history.state?.dlg) history.back(); });
+  $("#dlg").addEventListener("close", () => { pane = back = null; document.body.append($("#toast")); if (history.state?.dlg) history.back(); });
 }

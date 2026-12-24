@@ -388,6 +388,10 @@ impl App {
 
     pub fn save_item(&mut self, form: ItemForm) -> Result<Saved> {
         let (f, today) = (form, self.today());
+        // Prima il nome: è il campo più in alto del modulo.
+        if f.name.trim().is_empty() {
+            return Err(Error::Invalid("name"));
+        }
         let old = if f.id.is_empty() { None } else { Some(self.db.item(&f.id)?) };
         let plan = f.plan.into_iter().map(|r| Ok(Rate { due: r.due, amount: cents(&r.amount)? })).collect::<Result<Vec<_>>>()?;
         let mut item = Item {

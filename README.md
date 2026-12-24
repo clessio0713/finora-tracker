@@ -15,7 +15,7 @@ Finora prende il posto di «Scadenze». È un'app nuova, con un altro identifica
 ## Installare
 
 - **Android 7 o successivo**: apri `Finora.apk`. Serve Android System WebView 111 o successivo, che il Play Store aggiorna da solo.
-- **Windows 10 e 11**: apri `Finora_1.0.0_x64-setup.exe`. Non ha una firma a pagamento, quindi SmartScreen avvisa: «Ulteriori informazioni», poi «Esegui comunque».
+- **Windows 10 e 11**: apri `Finora_1.0.1_x64-setup.exe`. Non ha una firma a pagamento, quindi SmartScreen avvisa: «Ulteriori informazioni», poi «Esegui comunque».
 - **Linux**: `.deb`, `.rpm` o `.AppImage`.
 
 ## Compilare
@@ -67,6 +67,7 @@ node icona/crea.cjs && cd crates/app && tauri icon ../../icona/icona.json
 ```sh
 cargo build -p finora-core --example prova
 node prove/ui.cjs                  # Playwright con la logica vera, compreso il contrasto WCAG AA
+node prove/telefono.cjs            # ogni pagina e finestra in una schermata, su più misure
 cargo install tauri-driver --locked && cargo build -p finora
 dbus-run-session -- xvfb-run -a node prove/app.cjs "$PWD/target/debug/finora" ~/.cargo/bin/tauri-driver
 ```

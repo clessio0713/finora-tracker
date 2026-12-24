@@ -1,4 +1,4 @@
-# Stato di Finora 1.0.1 (24 dicembre 2026)
+# Stato di Finora 1.0.2 (24 dicembre 2026)
 
 ## Cosa è stato compilato e provato
 

@@ -106,3 +106,4 @@ select{appearance:none;padding-inline:10px 28px;text-overflow:ellipsis;backgroun
  #wl .row{padding:2px 0;min-height:0}#wl .small{min-width:44px}
 }
 @media(max-width:899px) and (max-height:700px){.two,form,.stack{gap:6px 10px}label{font-size:13px}input:not([type=checkbox]):not([type=color]),select,textarea{min-height:38px;padding-block:4px}.check{min-height:34px}dialog h2{margin-bottom:4px}.acts{margin-top:8px}.tile{min-height:52px;padding-block:5px}.tile b{font-size:13px}.hero{padding:10px 14px}.hero .big{font-size:34px}.hero .facts{gap:4px 16px;margin-top:6px}.head{padding:8px 0 6px}}
+.hints{display:flex;flex-wrap:wrap;gap:6px;height:36px;overflow:hidden}.hints button{padding-inline:10px;white-space:nowrap}

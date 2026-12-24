@@ -14,8 +14,10 @@ Finora prende il posto di «Scadenze». È un'app nuova, con un altro identifica
 
 ## Installare
 
-- **Android 7 o successivo**: apri `Finora.apk`. Serve Android System WebView 111 o successivo, che il Play Store aggiorna da solo.
-- **Windows 10 e 11**: apri `Finora_1.0.1_x64-setup.exe`. Non ha una firma a pagamento, quindi SmartScreen avvisa: «Ulteriori informazioni», poi «Esegui comunque».
+Scarica l'ultima versione dalla pagina [Releases](https://github.com/clessio0713/finora-tracker/releases/latest).
+
+- **Android 7 o successivo**: apri `Finora-1.0.2.apk`. Serve Android System WebView 111 o successivo, che il Play Store aggiorna da solo.
+- **Windows 10 e 11**: apri `Finora_1.0.2_x64-setup.exe`. Non ha una firma a pagamento, quindi SmartScreen avvisa: «Ulteriori informazioni», poi «Esegui comunque».
 - **Linux**: `.deb`, `.rpm` o `.AppImage`.
 
 ## Compilare
@@ -77,3 +79,7 @@ La struttura è in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md), il rapporto con
 ## Licenza
 
 [MIT](LICENSE): puoi usare, modificare e ridistribuire Finora, lasciando la nota di copyright.
+
+## Licenza
+
+[MIT](LICENSE): puoi usare, modificare e ridistribuire Finora, anche a pagamento, lasciando la nota di copyright.

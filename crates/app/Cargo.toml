@@ -2,6 +2,7 @@
 name = "finora"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Finora: le tue scadenze, sempre sotto controllo"
 
 [lib]

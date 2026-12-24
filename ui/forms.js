@@ -38,7 +38,7 @@ export function itemForm(x, done) {
   const backBtn = label => `<div class="acts"><button type="button" class="main" data-go="main">${label}</button></div>`;
   const body = `<div data-page="main" class="stack">
     <div class="two"><label>${t("flow")}<select id="i-flow">${options([["out", t("expense")], ["in", t("income")]], i.flow)}</select></label><label>${t("type")}<select id="i-kind"></select></label></div>
-    <label>${t("name")}<input id="i-name" maxlength="60" list="services" autocomplete="off" value="${esc(i.name)}"></label><datalist id="services">${S.services.map(s => `<option value="${esc(s[0])}">`).join("")}</datalist>
+    <label>${t("name")}<input id="i-name" maxlength="60" autocomplete="off" value="${esc(i.name)}"></label><div id="hints" class="hints" hidden></div>
     <div class="two"><label id="l-amount">${t("amountEach")} (${S.settings.currency})<input id="i-amount" inputmode="decimal" value="${plain(price)}"></label><label id="l-freq">${t("freq")}<select id="i-freq">${options([...FREQ.map(k => [k, t("f" + k)]), ["x", t("fx")]], preset ? f : "x")}</select></label></div>
     <div class="two" id="b-price" hidden><label>${t("priceMode")}<select id="i-pmode">${options([["from", t("priceSince")], ["fix", t("priceFix")]], "from")}</select></label><label id="l-pfrom">${t("priceFrom")}${dateInput("i-pfrom", x?.summary?.next?.due || S.today)}</label></div>
     <div class="two" id="b-every"><label>${t("every")}<input id="i-every" type="number" min="1" max="365" value="${i.every}"></label><label>${t("unit")}<select id="i-unit">${options(["d", "w", "m"].map(u => [u, t(u)]), i.unit)}</select></label></div>
@@ -87,6 +87,14 @@ export function itemForm(x, done) {
     $("#p-add").onclick = () => { readPlan(); plan.push({ due: plan.at(-1)?.due || S.today, amount: "" }); drawPlan(); };
     document.querySelectorAll(".p-del").forEach((b, n) => b.onclick = () => { readPlan(); plan.splice(n, 1); drawPlan(); });
   }
+  /** Fino a tre servizi noti, su una riga, solo mentre si scrive: l'elenco di Android coprirebbe tastiera e campi. */
+  function hints() {
+    const q = val("i-name").toLowerCase(), hit = q && val("i-flow") === "out" ? S.services.map(s => s[0]).filter(s => s.toLowerCase() !== q && s.toLowerCase().split(" ").some((_, k, w) => w.slice(k).join(" ").startsWith(q))).slice(0, 3) : [];
+    $("#hints").hidden = !hit.length;
+    $("#hints").innerHTML = hit.map(s => `<button type="button" class="small" data-name="${esc(s)}">${esc(s)}</button>`).join("");
+  }
+  $("#hints").onpointerdown = e => e.preventDefault(); // la tastiera resta aperta
+  $("#hints").onclick = e => { const b = e.target.closest("[data-name]"); if (b) { $("#i-name").value = b.dataset.name; $("#i-name").dispatchEvent(new Event("input", { bubbles: true })); } };
   function kinds() {
     const inn = val("i-flow") === "in", ks = inn ? ["recurring", "single"] : ["subscription", "instalment", "recurring", "single"], cur = val("i-kind") || i.kind;
     $("#i-kind").innerHTML = options(ks.map(k => [k, inn && k === "recurring" ? t("recs") : inn ? t("once") : t(k)]), ks.includes(cur) ? cur : "recurring");
@@ -107,6 +115,7 @@ export function itemForm(x, done) {
     const id = e.target.id;
     if (id === "i-flow") kinds();
     if (id === "i-kind" && !old) $("#i-auto").checked = ["subscription", "instalment"].includes(val("i-kind"));
+    if (id === "i-name") hints();
     if (id === "i-name" && !old) {
       const s = S.services.find(s => s[0].toLowerCase() === val("i-name").toLowerCase());
       if (s) { if (!val("i-url")) $("#i-url").value = s[1]; if (val("i-flow") === "out") $("#i-cat").value = s[2]; }

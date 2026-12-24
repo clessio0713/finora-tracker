@@ -91,7 +91,7 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
   const sizes = async tag => { for (const w of [320, 390, 899, 900, 1280]) { await p.setViewportSize({ width: w, height: 900 }); for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); await p.waitForTimeout(60); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert(o <= 0, `${tag} ${k} a ${w}: ${o}px`); if (w === 390 || w === 1280) await shot(`${tag}-${k}-${w}`); } } };
   await step('nessuno scorrimento orizzontale, tema scuro di serie', () => sizes('scuro'));
   await step('inglese, tema chiaro, colore', async () => {
-    await p.selectOption('#s-lang', 'en'); await p.selectOption('#s-theme', 'light'); await p.fill('#s-accent', '#7c3aed'); await p.locator('#fLook .main').click(); await p.waitForFunction(() => document.documentElement.lang === 'en' && document.documentElement.dataset.theme === 'light'); assert.equal(await text('h1'), 'Settings');
+    await p.selectOption('#s-lang', 'en'); await p.selectOption('#s-theme', 'light'); await p.fill('#s-accent', '#7c3aed'); await p.locator('#fLook .main').click(); await p.waitForFunction(() => document.documentElement.lang === 'en' && document.documentElement.dataset.theme === 'light'); await p.waitForFunction(() => document.querySelector('h1').innerText === 'Settings');
     assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--on-accent')), '#fff'); await sizes('chiaro-en');
     for (const k of ['home', 'calendar', 'items', 'stats']) { await nav(k); assert(!/\b(Aggiungi|Uscite|Prossim|Categorie)\b/.test(await text('#view')), k); }
   });

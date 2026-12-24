@@ -78,6 +78,11 @@ const call = (c, a = {}) => fetch(url + 'api/' + c, { method: 'POST', body: JSON
     await act('[data-k=mail]'); await p.fill('#mail', 'Hai pagato 10,99 € a Ondaradio il 29/11/2026'); await p.locator('#fMail .main').click(); await act('#dlg [data-act=renew]'); await p.waitForFunction(() => !document.querySelector('#found li')); await close();
     await nav('home'); await act('[data-act=add]'); await p.click('#dlg form > .acts .main'); await p.waitForFunction(() => /Scrivi un nome/.test(document.querySelector('#fErr').textContent)); await act('[data-go=more]'); await p.fill('#i-url', 'ftp://x'); await act('[data-page=more] [data-go=main]'); await p.fill('#i-name', 'Prova'); await p.fill('#i-amount', '5'); await p.click('#dlg form > .acts .main'); await p.waitForFunction(() => document.activeElement.id === 'i-url'); await close();
   });
+  await step('suggerimenti del nome', async () => {
+    await nav('home'); await act('[data-act=add]'); assert.equal(await p.locator('datalist,[list]').count(), 0); assert(await p.isHidden('#hints'));
+    await p.fill('#i-name', 'a'); assert.equal(await p.locator('#hints button').count(), 3); await fits('suggerimenti', h === 640); const q = await p.locator('#hints').boundingBox(); assert(q.height < 45, 'più di una riga');
+    await p.fill('#i-name', 'spo'); await p.locator('#hints button').click(); assert.equal(await p.inputValue('#i-name'), 'Spotify'); assert.equal(await p.inputValue('#i-cat'), 'music'); assert(await p.isHidden('#hints')); await p.fill('#i-name', 'zzz'); assert(await p.isHidden('#hints')); await close();
+  });
   await step('tastiera aperta', async () => { await p.setViewportSize({ width: 360, height: 420 }); await act('[data-act=add]'); await p.waitForTimeout(150); const q = await p.locator('#dlg form > .acts .main').boundingBox(); assert(q.y + q.height <= 420, 'Salva coperto'); await close(); });
   console.log(`${lang} ${size}, controlli: ${n}, problemi: ${bad.length}`); for (const x of bad) console.log(' ', x); console.log('errori in pagina:', errors);
   await b.close(); srv.kill(); process.exit(bad.length || errors.length ? 1 : 0);

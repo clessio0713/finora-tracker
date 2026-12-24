@@ -1,0 +1,44 @@
+# Compila l'APK per l'emulatore e prova l'app vera su Android. Si avvia a mano (Actions, "Run workflow").
+name: Android
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  emulatore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup target add x86_64-linux-android && npm install -g @tauri-apps/cli@2.13.1
+      - name: SDK, NDK ed emulatore
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          yes | $SM --licenses > /dev/null || true
+          $SM "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358" "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> $GITHUB_ENV
+      - name: APK con una chiave usa e getta
+        run: |
+          openssl rand -base64 24 > firma.password
+          keytool -genkeypair -keystore firma.jks -storepass:file firma.password -alias prova -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Prova"
+          ./crea-apk.sh x86_64
+      - name: Prova sull'emulatore
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n prova -k "system-images;android-34;google_apis;x86_64" --force
+          emulator -avd prova -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulatore.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          mkdir -p schermate && node prove/android.cjs build/Finora.apk schermate
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            schermate/
+            emulatore.log

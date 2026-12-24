@@ -33,7 +33,8 @@ jobs:
           export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           echo no | $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n prova -k "system-images;android-34;google_apis;x86_64" --force
           emulator -avd prova -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulatore.log 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          for i in $(seq 120); do [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 5; done
+          [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { ls -l /dev/kvm; df -h /; tail -40 emulatore.log; exit 1; }
           mkdir -p schermate && node prove/android.cjs build/Finora.apk schermate
       - if: always()
         uses: actions/upload-artifact@v4

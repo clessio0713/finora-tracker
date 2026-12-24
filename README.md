@@ -78,8 +78,4 @@ La struttura è in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md), il rapporto con
 
 ## Licenza
 
-[MIT](LICENSE): puoi usare, modificare e ridistribuire Finora, lasciando la nota di copyright.
-
-## Licenza
-
 [MIT](LICENSE): puoi usare, modificare e ridistribuire Finora, anche a pagamento, lasciando la nota di copyright.

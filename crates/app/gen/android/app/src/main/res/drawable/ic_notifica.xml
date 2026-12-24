@@ -1,0 +1,7 @@
+<!-- Android usa solo la trasparenza: il segno in bianco. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:scaleX="1.35" android:scaleY="1.35" android:pivotX="512" android:pivotY="512">
+        <path android:pathData="M601 250A277 277 0 1 0 774 423M396 522l84 84 158-170" android:strokeColor="#FFFFFF" android:strokeWidth="84" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M658 308a58 58 0 1 0 116 0a58 58 0 1 0 -116 0" android:fillColor="#FFFFFF" />
+    </group>
+</vector>

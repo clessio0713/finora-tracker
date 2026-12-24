@@ -1,0 +1,148 @@
+import { t, catName } from "./i18n.js";
+import { $, S, api, esc, fmt, money, plain, freq, FREQ, when, openDialog, errorText } from "./lib.js";
+import { options, occRow, badge, kindBadge, foundList, view } from "./views.js";
+
+const val = id => $("#" + id)?.value.trim() ?? "";
+const dateInput = (id, v, attr = "") => `<input id="${id}" type="date" value="${v || ""}" placeholder="AAAA-MM-GG" ${attr}>`;
+export const nums = s => s.split(/[\s,;]+/).filter(Boolean).map(n => /^\d{1,5}$/.test(n) ? +n : 99);
+const acts = (main, extra = "") => `<p class="err" id="fErr" role="alert"></p><div class="acts">${extra}<button type="button" data-act="close">${t("close")}</button><button class="main">${main}</button></div>`;
+
+/** Porta l'utente sul campo da correggere. */
+function mark(field) {
+  document.querySelectorAll("#fAsk [aria-invalid]").forEach(e => e.removeAttribute("aria-invalid"));
+  const e = field && document.querySelector(`#fAsk #i-${CSS.escape({ category: "cat", trial_end: "trial" }[field] || field)}`);
+  if (e?.offsetParent) { e.setAttribute("aria-invalid", "true"); e.focus(); }
+}
+/** Finestra con un modulo: `send` parla con Rust, che valida; l'errore resta accanto ai campi. */
+export function ask(title, body, main, send) {
+  openDialog(`<h2 id="dlgT">${title}</h2><form id="fAsk" novalidate>${body}${acts(main)}</form>`);
+  $("#fAsk").onsubmit = async e => {
+    e.preventDefault();
+    const b = e.submitter; if (b) b.disabled = true;
+    try { await send(); } catch (x) { if ($("#fErr")) { $("#fErr").textContent = errorText(x); mark(x.field); } } finally { if (b) b.disabled = false; }
+  };
+  $("#fAsk input, #fAsk select")?.focus();
+}
+
+export function itemForm(x, done) {
+  // x: voce esistente { item, summary } oppure valori iniziali.
+  const old = x?.item, i = old || { name: "", kind: "subscription", flow: "out", category: "other", every: 1, unit: "m", start: S.today, autopay: true, plan: [], ...x };
+  const price = old ? x.summary.price : i.amount, f = i.every + i.unit, preset = FREQ.includes(f);
+  let plan = i.plan.map(r => ({ due: r.due, amount: plain(r.amount) }));
+  const body = `<div class="two"><label>${t("flow")}<select id="i-flow">${options([["out", t("expense")], ["in", t("income")]], i.flow)}</select></label><label>${t("type")}<select id="i-kind"></select></label></div>
+    <label>${t("name")}<input id="i-name" maxlength="60" list="services" autocomplete="off" value="${esc(i.name)}"></label><datalist id="services">${S.services.map(s => `<option value="${esc(s[0])}">`).join("")}</datalist>
+    <div class="two" id="b-amount"><label>${t("amountEach")} (${S.settings.currency})<input id="i-amount" inputmode="decimal" value="${plain(price)}"></label><label id="l-freq">${t("freq")}<select id="i-freq">${options([...FREQ.map(k => [k, t("f" + k)]), ["x", t("fx")]], preset ? f : "x")}</select></label></div>
+    <div id="b-price" hidden><label>${t("priceMode")}<select id="i-pmode">${options([["from", t("priceFrom")], ["fix", t("priceFix")]], "from")}</select></label><label id="l-pfrom" style="margin-top:12px">${t("priceFrom")}${dateInput("i-pfrom", x?.summary?.next?.due || S.today)}</label></div>
+    <div class="two" id="b-every"><label>${t("every")}<input id="i-every" type="number" min="1" max="365" value="${i.every}"></label><label>${t("unit")}<select id="i-unit">${options(["d", "w", "m"].map(u => [u, t(u)]), i.unit)}</select></label></div>
+    <div class="two"><label id="l-start"><span id="t-start"></span>${dateInput("i-start", i.start)}</label><label id="l-count">${t("count")}<input id="i-count" type="number" min="2" max="600" value="${i.count > 1 ? i.count : 3}"></label></div>
+    <div id="b-plan"><label class="check"><input type="checkbox" id="i-custom" ${plan.length ? "checked" : ""}>${t("usePlan")}</label><div id="plan" class="stack"></div></div>
+    <label>${t("cat")}<select id="i-cat"></select></label>
+    <label class="check"><input type="checkbox" id="i-auto" ${i.autopay ? "checked" : ""}>${t("autopay")}</label>
+    <label class="check" id="l-already"><input type="checkbox" id="i-already" checked>${t("already")}</label>
+    <details ${old && (i.url || i.note || i.remind || i.trial_end || i.cancel_url || i.low_use) ? "open" : ""}><summary>${t("more")}</summary>
+      <div class="only-sub"><label>${t("trialEnd")}${dateInput("i-trial", i.trial_end)}</label></div>
+      <label>${t("url")}<input id="i-url" type="url" value="${esc(i.url)}" placeholder="https://"></label>
+      <div class="only-sub stack"><label>${t("cancelUrl")}<input id="i-curl" type="url" value="${esc(i.cancel_url)}" placeholder="https://"></label><label class="check"><input type="checkbox" id="i-low" ${i.low_use ? "checked" : ""}>${t("low")}</label></div>
+      <label>${t("ownRemind")}<input id="i-remind" value="${i.remind ? i.remind.join(", ") : ""}" placeholder="${t("remindHint")}"></label>
+      <label>${t("note")}<textarea id="i-note" rows="2" maxlength="1000">${esc(i.note)}</textarea></label></details>`;
+
+  ask(t(old ? "edit" : "add"), body, t("save"), async () => {
+    const kind = val("i-kind"), custom = kind === "instalment" && $("#i-custom").checked, fr = val("i-freq");
+    readPlan();
+    const changed = old && !$("#b-price").hidden;
+    const form = {
+      id: old?.id || "", name: val("i-name"), kind, flow: val("i-flow"), category: val("i-cat"), amount: custom && plan.length ? "1" : val("i-amount"),
+      price_from: changed && val("i-pmode") === "from" ? val("i-pfrom") || null : null, every: fr === "x" ? +val("i-every") : parseInt(fr), unit: fr === "x" ? val("i-unit") : fr.slice(-1),
+      start: custom && plan.length ? plan[0].due : val("i-start"), count: kind === "instalment" ? +val("i-count") : null, trial_end: val("i-trial") || null, plan: custom ? plan : [],
+      autopay: $("#i-auto").checked, already_paid: $("#i-already").checked, url: val("i-url"), cancel_url: val("i-curl"), low_use: $("#i-low").checked, remind: val("i-remind") ? nums(val("i-remind")) : null, note: val("i-note"),
+    };
+    const dates = [form.start, form.trial_end, form.price_from, ...plan.map(r => r.due)].filter(d => d != null);
+    if (dates.some(d => !/^\d{4}-\d\d-\d\d$/.test(d))) throw { code: "invalid", field: "start", message: t("badDate") };
+    const { id } = await api("save_item", { form });
+    await done(id);
+  });
+
+  const readPlan = () => { if ($("#plan .plan")) plan = [...document.querySelectorAll("#plan .plan")].map(r => ({ due: r.children[0].value, amount: r.children[1].value })); };
+  function drawPlan() {
+    const on = val("i-kind") === "instalment" && $("#i-custom").checked;
+    $("#plan").innerHTML = !on ? "" : `<div class="two"><label>${t("total")}<input id="p-total" inputmode="decimal"></label><label>${t("deposit")}<input id="p-dep" inputmode="decimal"></label></div><div><button type="button" class="small" id="p-make">${t("makePlan")}</button></div>
+      ${plan.map(r => `<div class="plan"><input type="date" value="${esc(r.due)}" aria-label="${t("date")}" placeholder="AAAA-MM-GG"><input inputmode="decimal" value="${esc(r.amount)}" aria-label="${t("amount")}"><button type="button" class="p-del" aria-label="${t("removeRate")}">×</button></div>`).join("")}<div><button type="button" class="small" id="p-add">${t("addRate")}</button></div>`;
+    if (!on) return;
+    $("#p-make").onclick = async () => {
+      const fr = val("i-freq");
+      try {
+        const v = await api("split", { total: val("p-total"), deposit: val("p-dep"), count: +val("i-count"), start: val("i-start"), every: fr === "x" ? +val("i-every") : parseInt(fr), unit: fr === "x" ? val("i-unit") : fr.slice(-1) });
+        plan = v.map(r => ({ due: r.due, amount: plain(r.amount) })); $("#fErr").textContent = ""; drawPlan();
+      } catch (e) { $("#fErr").textContent = errorText(e); }
+    };
+    $("#p-add").onclick = () => { readPlan(); plan.push({ due: plan.at(-1)?.due || S.today, amount: "" }); drawPlan(); };
+    document.querySelectorAll(".p-del").forEach((b, n) => b.onclick = () => { readPlan(); plan.splice(n, 1); drawPlan(); });
+  }
+  function kinds() {
+    const inn = val("i-flow") === "in", ks = inn ? ["recurring", "single"] : ["subscription", "instalment", "recurring", "single"], cur = val("i-kind") || i.kind;
+    $("#i-kind").innerHTML = options(ks.map(k => [k, inn && k === "recurring" ? t("recs") : inn ? t("once") : t(k)]), ks.includes(cur) ? cur : "recurring");
+    const cs = S.categories.filter(c => c.flow === val("i-flow")), cc = val("i-cat") || i.category;
+    $("#i-cat").innerHTML = options(cs.map(c => [c.id, catName(c)]), cs.some(c => c.id === cc) ? cc : inn ? "salary" : "other");
+  }
+  function sync() {
+    const k = val("i-kind"), custom = k === "instalment" && $("#i-custom").checked;
+    $("#l-freq").hidden = k === "single"; $("#b-every").hidden = k === "single" || val("i-freq") !== "x"; $("#l-count").hidden = k !== "instalment"; $("#b-plan").hidden = k !== "instalment"; $("#b-amount").hidden = custom;
+    document.querySelectorAll(".only-sub").forEach(e => e.hidden = k !== "subscription");
+    $("#t-start").textContent = t(k === "single" ? "date" : k === "subscription" ? "startSub" : "start");
+    $("#l-already").hidden = !!old || $("#i-auto").checked || val("i-start") >= S.today;
+    $("#b-price").hidden = !old || custom || k === "single" || val("i-amount") === plain(price); $("#l-pfrom").hidden = val("i-pmode") !== "from";
+  }
+  kinds(); drawPlan(); sync();
+  $("#fAsk").oninput = e => {
+    const id = e.target.id;
+    if (id === "i-flow") kinds();
+    if (id === "i-kind" && !old) $("#i-auto").checked = ["subscription", "instalment"].includes(val("i-kind"));
+    if (id === "i-name" && !old) {
+      const s = S.services.find(s => s[0].toLowerCase() === val("i-name").toLowerCase());
+      if (s) { if (!val("i-url")) $("#i-url").value = s[1]; if (val("i-flow") === "out") $("#i-cat").value = s[2]; }
+    }
+    if (["i-kind", "i-custom", "i-flow"].includes(id)) { readPlan(); drawPlan(); }
+    sync();
+  };
+}
+
+export async function itemDialog(id) {
+  const x = await api("item", { id }), { item: i, summary: s } = x, n = s.next, sub = i.kind === "subscription", stopped = !!i.end;
+  const cat = S.categories.find(c => c.id === i.category), plan = i.plan.length > 0;
+  const line = o => occRow(o, { act: false }).replace("</li>", o.paid_on ? `<button class="small" data-act="unpay" data-id="${i.id}" data-due="${o.due}">${t("undoPay")}</button></li>` : o.status === "paid" ? "</li>" : `<button class="small" data-act="payForm" data-id="${i.id}" data-due="${o.due}" data-amount="${o.amount}">${t("recPay")}</button></li>`);
+  openDialog(`<h2 id="dlgT">${esc(i.name)}</h2><div class="big" style="font-size:40px">${i.flow === "in" ? "+" : ""}${money(n?.amount ?? s.price)}</div>
+    <p class="bits">${kindBadge(i)}${s.overdue ? `<span class="badge overdue">${t("nLate", s.overdue)}</span>` : n ? badge(n) : ""}</p><p>${freq(i)} · ${esc(catName(cat))}${i.autopay ? " · " + t("auto") : ""}</p><p>${n ? `${t(sub ? "renews" : "dueOn", fmt(n.due, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}, ${when(n.due)}` : stopped ? t("cancelledOn", fmt(i.end)) : t("done")}</p>
+    ${i.trial_end && i.trial_end >= S.today ? `<p class="tip">${esc(t("trialEnds", i.name, when(i.trial_end)))}</p>` : ""}
+    ${s.progress?.of > 1 ? `<p>${t("nPaid", s.progress.paid, s.progress.of)}, ${t("toPay", money(s.progress.left))}</p><div class="bar"><i style="width:${s.progress.paid / s.progress.of * 100}%"></i></div>` : i.kind === "single" ? "" : `<p>${t("y12")}: <b>${money(s.yearly)}</b></p>`}
+    ${i.note ? `<p class="tip" style="white-space:pre-wrap;margin-top:8px">${esc(i.note)}</p>` : ""}
+    <div class="tools" style="margin-top:12px">${i.url ? `<button data-act="site" data-url="${esc(i.url)}">${t("site")}</button>` : ""}${i.cancel_url ? `<button data-act="site" data-url="${esc(i.cancel_url)}">${t("cancelSite")}</button>` : ""}</div>
+    ${x.ahead.length ? `<details ${s.overdue ? "" : "open"}><summary>${t("ahead")}</summary><ul>${x.ahead.map(line).join("")}</ul></details>` : ""}
+    <details ${s.overdue ? "open" : ""}><summary>${t("history")}</summary>${s.overdue > 1 ? `<button class="small" data-act="settle" data-id="${i.id}">${t("settle")}</button>` : ""}${x.history.length ? `<ul>${x.history.map(line).join("")}</ul>` : `<p class="mute">${t("none")}</p>`}</details>
+    ${plan || i.kind === "single" ? "" : `<details><summary>${t("priceHist")}</summary><ul>${i.prices.map((p, k) => `<li class="row"><span class="grow">${k ? `${t("fromDay")} ${fmt(p.from)}` : t("fromStart")}</span><span class="amt">${money(p.amount)}</span>${k ? `<button class="small" data-act="delPrice" data-id="${i.id}" data-from="${p.from}" aria-label="${t("del")}">×</button>` : ""}</li>`).join("")}</ul><button class="small" data-act="priceForm" data-id="${i.id}" data-from="${n?.due || S.today}">${t("newPrice")}</button></details>`}
+    <div class="acts"><button data-act="close">${t("close")}</button><button class="danger" data-act="del" data-id="${i.id}">${t("del")}</button>${i.kind === "single" ? "" : stopped ? `<button data-act="resume" data-id="${i.id}">${t("resume")}</button>` : `<button data-act="stopForm" data-id="${i.id}">${t("stop")}</button>`}<button class="main" data-act="editItem" data-id="${i.id}">${t("edit")}</button></div>`);
+}
+
+export function catForm(c, done) {
+  ask(c ? esc(catName(c)) : t("newCat"), `<label>${t("name")}<input id="k-name" maxlength="40" value="${esc(c?.name)}" placeholder="${esc(c ? catName(c) : "")}"></label>
+    ${c ? "" : `<label>${t("flow")}<select id="k-flow">${options([["out", t("expense")], ["in", t("income")]], "out")}</select></label>`}
+    <label>${t("color")}<input type="color" id="k-color" value="${c?.color || "#2563eb"}"></label>${c?.flow === "in" ? "" : `<label id="k-lim">${t("limit")} (${S.settings.currency})<input id="k-budget" inputmode="decimal" value="${plain(c?.budget)}"></label>`}
+    ${c && c.name && !S.builtin.has(c.id) ? `<div><button type="button" class="danger" data-act="delCat" data-id="${c.id}">${t("delCat")}</button> <span class="mute">${t("delCatHint")}</span></div>` : ""}`, t("save"),
+    async () => { S.categories = await api("save_category", { category: { id: c?.id || "", name: val("k-name"), flow: c?.flow || val("k-flow"), color: val("k-color") }, budget: val("k-budget") }); await done(); });
+}
+export function customForm(done) {
+  let v = [...S.settings.widgets.map(w => [w, true]), ...S.widgets.filter(w => !S.settings.widgets.includes(w)).map(w => [w, false])];
+  const draw = () => {
+    $("#wl").innerHTML = v.map(([w, on], n) => `<li class="row"><label class="check grow"><input type="checkbox" id="w-${w}" data-n="${n}" ${on ? "checked" : ""}>${t(w)}</label><button type="button" class="small" data-mv="-1" data-n="${n}" aria-label="${t("up")}: ${t(w)}" ${n ? "" : "disabled"}>↑</button><button type="button" class="small" data-mv="1" data-n="${n}" aria-label="${t("down")}: ${t(w)}" ${n < v.length - 1 ? "" : "disabled"}>↓</button></li>`).join("");
+  };
+  ask(t("custom"), `<ul id="wl"></ul>`, t("save"), async () => { S.settings = await api("save_settings", { settings: { ...S.settings, widgets: v.filter(w => w[1]).map(w => w[0]) } }); await done(); });
+  draw();
+  $("#wl").onclick = e => { const b = e.target.closest("[data-mv]"); if (!b) return; const n = +b.dataset.n, k = n + +b.dataset.mv; [v[n], v[k]] = [v[k], v[n]]; draw(); document.querySelector(`[data-mv="${b.dataset.mv}"][data-n="${k}"]:not(:disabled)`)?.focus(); };
+  $("#wl").onchange = e => v[+e.target.dataset.n][1] = e.target.checked;
+}
+export function showFound(r) {
+  view.found.push(...r.found);
+  $("#found").innerHTML = foundList();
+  const names = r.failed.filter(Boolean);
+  $("#mailErr").textContent = names.length ? t("mailNo", names.join(", ")) : r.failed.length ? t("mailNoOne") : "";
+}
+export { val, dateInput };

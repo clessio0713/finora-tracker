@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Un giro quasi chiuso (il tempo che passa), oggi come punto ciano, e la spunta: sotto controllo. -->
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141d3d"/><stop offset="1" stop-color="#090d1a"/></linearGradient>
+    <linearGradient id="r" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#3b82f6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient>
+  </defs>
+  <rect id="fondo" width="1024" height="1024" rx="224" fill="url(#b)"/>
+  <g id="segno" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M601 250A277 277 0 1 0 774 423" stroke="url(#r)" stroke-width="84"/>
+    <path d="M396 522l84 84 158-170" stroke="#fff" stroke-width="84"/>
+    <circle cx="716" cy="308" r="58" fill="#22d3ee" stroke="none"/>
+  </g>
+</svg>

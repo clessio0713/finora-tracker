@@ -1,0 +1,6 @@
+build/
+target/
+crates/app/gen/schemas/
+firma.*
+*.apk
+*.idsig

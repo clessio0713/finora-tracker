@@ -73,3 +73,7 @@ dbus-run-session -- xvfb-run -a node prove/app.cjs "$PWD/target/debug/finora" ~/
 ```
 
 La struttura è in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md), il rapporto con l'APK di partenza in [docs/RIFERIMENTO.md](docs/RIFERIMENTO.md), stato e limiti in [docs/STATO.md](docs/STATO.md).
+
+## Licenza
+
+[MIT](LICENSE): puoi usare, modificare e ridistribuire Finora, lasciando la nota di copyright.

@@ -19,7 +19,7 @@ const xdo = (...a) => execFileSync('xdotool', a, { env });
   assert.match(await js('return document.querySelector("#view").innerText'), /Aggiungi un abbonamento/); console.log('ok   avvio e pagina iniziale');
   await js(`document.querySelector('[data-act=add]').click()`); await until('document.querySelector("#dlg").open');
   const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
-  await js(`const s=(i,v)=>{const e=document.querySelector('#i-'+i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};s('name','Prova vera');s('amount','9,99');s('start',arguments[0]);document.querySelector('#dlg .main').click()`, day(0));
+  await js(`const s=(i,v)=>{const e=document.querySelector('#i-'+i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};s('name','Prova vera');s('amount','9,99');s('start',arguments[0]);document.querySelector('#dlg form > .acts .main').click()`, day(0));
   await until('/Prova vera/.test(document.querySelector("#view").innerText)'); console.log('ok   voce salvata dal modulo');
   await assert.rejects(inv('save_item', { form: { name: 'X', kind: 'subscription', flow: 'out', category: 'video', amount: 'abc', every: 1, unit: 'm', start: day(0), autopay: true } }), /Importo non valido/); await assert.rejects(inv('item', { id: 'manca' }), /Voce non trovata/); console.log('ok   errori strutturati dal comando Tauri');
   await inv('save_settings', { settings: { ...(await inv('bootstrap')).settings, remind_hour: 0 }, budget: '' });

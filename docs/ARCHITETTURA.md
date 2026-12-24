@@ -10,7 +10,7 @@ crates/core/        tutta la logica, senza interfaccia e senza rete
 
 ## Contratto tra interfaccia e Rust
 
-I comandi sono elencati una volta sola, nella macro `commands!` di `crates/core/src/api.rs`, con il tipo di ogni argomento e della risposta. Da quell'elenco nascono i comandi Tauri e la porta JSON che usano le prove: non possono divergere. I sei comandi che toccano il dispositivo (file, browser, permessi) sono in `crates/app/src/lib.rs`.
+I comandi sono elencati una volta sola, nella macro `commands!` di `crates/core/src/api.rs`, con il tipo di ogni argomento e della risposta. Da quell'elenco nascono i comandi Tauri e la porta JSON che usano le prove: non possono divergere. I cinque comandi che toccano il dispositivo (file, browser, permessi) sono in `crates/app/src/lib.rs`.
 
 Un errore arriva all'interfaccia così, con la frase già nella lingua dell'utente:
 
@@ -73,7 +73,7 @@ Ogni testo dell'utente viene neutralizzato prima di finire nella pagina. Nei CSV
 
 `notifications` decide quali avvisi servono e quando; mostrarli tocca al sistema.
 
-**Android.** Il permesso `POST_NOTIFICATIONS` (da Android 13) si chiede quando l'utente salva le opzioni con gli avvisi attivi; se lo nega, l'opzione si spegne. Gli avvisi passano dal canale «Promemoria delle scadenze», che si può silenziare dalle impostazioni di Android. A ogni modifica si riprogrammano i prossimi 60, per due mesi al massimo; dopo un riavvio li ripristina il sistema (`RECEIVE_BOOT_COMPLETED`). L'app non chiede il permesso per gli allarmi esatti, quindi un avviso può arrivare con qualche minuto di ritardo. Alcuni produttori fermano le app in background: in quel caso va tolta la limitazione della batteria. Se l'app resta chiusa più di due mesi gli avvisi finiscono.
+**Android.** Il permesso `POST_NOTIFICATIONS` (da Android 13) si chiede dopo aver salvato una voce, quando c'è qualcosa da ricordare, e di nuovo salvando le opzioni con gli avvisi attivi: se lì viene negato, l'opzione si spegne. Gli avvisi passano dal canale «Promemoria delle scadenze», che si può silenziare dalle impostazioni di Android. A ogni modifica si riprogrammano i prossimi 60, per due mesi al massimo; dopo un riavvio li ripristina il sistema (`RECEIVE_BOOT_COMPLETED`). L'app non chiede il permesso per gli allarmi esatti, quindi un avviso può arrivare con qualche minuto di ritardo. Alcuni produttori fermano le app in background: in quel caso va tolta la limitazione della batteria. Se l'app resta chiusa più di due mesi gli avvisi finiscono.
 
 **iOS.** Il sistema tiene al massimo 64 notifiche locali programmate per app: il limite di 60 ci sta dentro. Il permesso si chiede allo stesso modo. Mai provato.
 

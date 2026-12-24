@@ -49,7 +49,8 @@ function go(k, push = true) {
 const stay = async id => { await refresh(); if ($("#dlg").open) await itemDialog(id); };
 
 const A = {
-  go: d => go(d.to), close: closeDialog, add: () => itemForm(null, () => done()), open: d => itemDialog(d.id),
+  go: d => go(d.to), close: closeDialog, add: () => itemForm(null, async () => { await done(); if (S.settings.notify) await api("allow_notices"); }), // il permesso serve ora che c'è qualcosa da ricordare
+  open: d => itemDialog(d.id),
   editItem: async d => itemForm(await api("item", { id: d.id }), () => done()),
   custom: () => customForm(() => done()), cat: d => catForm(S.categories.find(c => c.id === d.id), () => done()),
   delCat: async d => { await api("delete_category", { id: d.id }); await done(); },

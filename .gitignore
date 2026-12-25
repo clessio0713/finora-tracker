@@ -4,3 +4,4 @@ crates/app/gen/schemas/
 firma.*
 *.apk
 *.idsig
+!scarica/*.apk

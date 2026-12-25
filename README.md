@@ -14,7 +14,7 @@ Finora prende il posto di «Scadenze». È un'app nuova, con un altro identifica
 
 ## Installare
 
-Scarica l'ultima versione dalla pagina [Releases](https://github.com/clessio0713/finora-tracker/releases/latest).
+**[Scarica Finora 1.0.2 per Android](https://github.com/clessio0713/finora-tracker/raw/main/scarica/Finora-1.0.2.apk)** (18 MB). L'impronta del file è in [scarica/SHA256SUMS](scarica/SHA256SUMS). Per computer va compilata, vedi sotto.
 
 - **Android 7 o successivo**: apri `Finora-1.0.2.apk`. Serve Android System WebView 111 o successivo, che il Play Store aggiorna da solo.
 - **Windows 10 e 11**: apri `Finora_1.0.2_x64-setup.exe`. Non ha una firma a pagamento, quindi SmartScreen avvisa: «Ulteriori informazioni», poi «Esegui comunque».

@@ -4,13 +4,20 @@
 
 Abbonamenti, rate, bollette ed entrate in un solo posto, in italiano e in inglese. Niente account, niente server: i dati restano sul dispositivo.
 
-Finora prende il posto di «Scadenze». È un'app nuova, con un altro identificativo (`it.clessio.finora`): si installa accanto alla vecchia e non ne legge i dati da sola.
+**[Scarica Finora 1.0.2 per Android](https://github.com/clessio0713/finora-tracker/raw/main/scarica/Finora-1.0.2.apk)**: gratis, open source, senza pubblicità.
 
-## Portare i dati da Scadenze
+<p>
+<img src="docs/immagini/panoramica.png" width="30%" alt="Panoramica: uscite del mese, ritardi, budget e previsioni">
+<img src="docs/immagini/calendario.png" width="30%" alt="Calendario del mese con le scadenze">
+<img src="docs/immagini/voci.png" width="30%" alt="Elenco di abbonamenti, rate e bollette">
+</p>
 
-1. In Scadenze, salva una copia dei dati (Opzioni, «Salva copia», o l'esportazione JSON della 1.0).
-2. In Finora apri Opzioni, «Ripristina da file» e scegli quella copia.
-3. Controlla che ci sia tutto, poi disinstalla Scadenze.
+- **Ti avvisa prima**: promemoria per ogni scadenza, anche con l'app in secondo piano.
+- **Sai quanto spendi**: totale del mese, budget, previsione dei prossimi 12 mesi, aumenti di prezzo.
+- **Rate sotto controllo**: quante ne mancano e quanto resta da pagare.
+- **I dati restano tuoi**: su Android l'app non ha nemmeno il permesso di usare Internet.
+
+*In English: Finora tracks subscriptions, instalments and bills. Free, open source, offline, no account. The app is available in Italian and English.*
 
 ## Installare
 
@@ -19,6 +26,14 @@ Finora prende il posto di «Scadenze». È un'app nuova, con un altro identifica
 - **Android 7 o successivo**: apri `Finora-1.0.2.apk`. Serve Android System WebView 111 o successivo, che il Play Store aggiorna da solo.
 - **Windows 10 e 11**: apri `Finora_1.0.2_x64-setup.exe`. Non ha una firma a pagamento, quindi SmartScreen avvisa: «Ulteriori informazioni», poi «Esegui comunque».
 - **Linux**: `.deb`, `.rpm` o `.AppImage`.
+
+## Portare i dati da Scadenze
+
+Finora prende il posto di «Scadenze». È un'app nuova, con un altro identificativo (`it.clessio.finora`): si installa accanto alla vecchia e non ne legge i dati da sola.
+
+1. In Scadenze, salva una copia dei dati (Opzioni, «Salva copia», o l'esportazione JSON della 1.0).
+2. In Finora apri Opzioni, «Ripristina da file» e scegli quella copia.
+3. Controlla che ci sia tutto, poi disinstalla Scadenze.
 
 ## Compilare
 

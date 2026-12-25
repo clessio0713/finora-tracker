@@ -6,8 +6,9 @@
 |---|---|---|
 | Linux x86_64 | `.deb`, `.rpm`, AppImage | app vera, 8 controlli su 8 con `.deb` e AppImage; l'`.rpm` mai installato |
 | Windows x86_64 | installer, creato da Linux | installer e 32 test del nucleo con Wine; **finestra dell'app mai vista su Windows** |
-| Android arm64, armv7 | APK firmato | su un telefono vero (720×1600) la 1.0.0 si apre e mostra il modulo; su emulatore Android 14: installazione, avvio, database, canale di notifica |
-| macOS, iOS | no, serve un Mac | no |
+| Android arm64, armv7 | APK firmato | app vera su emulatore Android 14 con `prove/android.cjs`: avvio, modulo, permesso, pagine in una schermata, salvataggio e rilettura di una copia, riapertura, notifica con l'app in secondo piano; usata anche su un telefono 720×1600 |
+| macOS | su GitHub Actions | mai aperto |
+| iOS | no | no |
 
 ## Prove
 
@@ -18,7 +19,7 @@
 
 ## Limiti
 
-- **Android.** Senza accelerazione hardware il motore delle pagine va in crash nell'emulatore, anche con l'APK di riferimento. Su un telefono restano da confermare notifiche, salvataggio e scelta dei file.
+- **Android.** La notifica è stata provata spostando avanti l'orologio dell'emulatore. Sui telefoni che limitano le app in background può arrivare tardi o non arrivare.
 - Il database sul dispositivo non è cifrato (vedi SQLCipher in [ARCHITETTURA.md](ARCHITETTURA.md)); lo sono le copie protette da password.
 - Sul computer gli avvisi escono solo ad app aperta.
 - L'installer Windows non è firmato e scarica WebView2 se manca.

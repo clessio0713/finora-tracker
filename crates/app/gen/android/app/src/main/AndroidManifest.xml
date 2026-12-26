@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Nessun permesso di rete: i dati non possono lasciare il telefono da soli. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Un promemoria deve arrivare all'ora scelta: senza, Android può ritardarlo anche di un'ora. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <application
         android:allowBackup="false"

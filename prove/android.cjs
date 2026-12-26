@@ -34,7 +34,8 @@ const fits = () => js('(()=>{const v=document.querySelector("#view"),d=document.
   await step('la rilegge scegliendola dai file', async () => { js(`window.__TAURI__.core.invoke('pick_import').then(r=>window.letto=r?.count,e=>window.letto=e.message)`); await wait(2500); shot('21-scegli'); await tap(/text="finora-[^"]*\.json"/, 'il file'); await until(() => js('window.letto===11'), 'copia letta: 11 voci'); });
   await step('dati presenti dopo la chiusura', async () => { sh('am force-stop ' + P); sh(`am start -W -n ${P}/.MainActivity`); await connect(); assert.equal((await inv('items')).length, 11); });
   await step('la notifica arriva ad app chiusa', async () => {
-    await until(() => sh('dumpsys alarm').includes(P), 'avvisi programmati'); await js('0'); sh('input keyevent KEYCODE_HOME'); await wait(1500); sh(`am kill ${P}`);
+    await until(() => sh('dumpsys alarm').includes(P), 'avvisi programmati');
+    const mine = sh('dumpsys alarm').split('\n').filter(l => /window=/.test(l)), pkg = sh(`dumpsys package ${P}`); assert(/USE_EXACT_ALARM: granted=true/.test(pkg), 'permesso per gli allarmi esatti'); console.log('      finestre:', [...new Set(mine.map(l => l.match(/window=\S+/)[0]))].slice(0, 6).join(' ')); await js('0'); sh('input keyevent KEYCODE_HOME'); await wait(1500); sh(`am kill ${P}`);
     const [, m, d] = due.split('-'); sh(`date ${m}${d}0901${due.slice(0, 4)}.00`); sh('am broadcast -a android.intent.action.TIME_SET > /dev/null');
     await until(() => { const n = sh('dumpsys notification --noredact'); return n.includes('Prova Android') && /9,99/.test(n); }, 'notifica di Prova Android', 180000); sh('cmd statusbar expand-notifications'); await wait(1500); shot('30-notifica');
   });

@@ -4,7 +4,7 @@
 
 ## Corrispondenze
 
-| Riferimento | Finora |
+| Riferimento | Finora Tracker |
 |---|---|
 | `sub`, abbonamento fino a disdetta | `Kind::Subscription` |
 | `inst`, numero finito di rate | `Kind::Instalment`, anche con importi e date diversi |

@@ -128,3 +128,4 @@ nav button[aria-current] svg{color:var(--on-accent);background:linear-gradient(1
 .day.pay.many,.hero .day.pay.many{background:color-mix(in srgb,var(--accent) 34%,var(--card));color:var(--ink)}.year .minis{justify-content:flex-start;margin-block:5px 0}.cal .many .minis{max-width:44px}
 @media(max-width:899px){.cal .minis{gap:2px}.cal .mini{width:17px;height:17px}.cal .day{line-height:1.15;padding:4px 3px}}
 @media(max-width:899px) and (max-height:700px){.cal .mini{width:15px;height:15px;border-radius:5px}.cal .mini .ico{width:11px;height:11px}.cal .mini.more{font-size:9px}.cal .day{padding:2px}}
+@media(min-width:900px){nav b{font-size:19px;white-space:nowrap}}

@@ -79,7 +79,7 @@ const W = {
 
 const V = {
   async home() {
-    if (!S.count) return `<div class="empty"><h1 class="logo"><img src="icona.png" alt="">Finora</h1><p style="margin:12px 0 4px"><b>${t("slogan")}</b></p><p>${t("empty")}</p><div class="tools"><button class="main" data-act="add">${t("add")}</button><button data-act="demo">${t("demo")}</button></div></div>`;
+    if (!S.count) return `<div class="empty"><h1 class="logo"><img src="icona.png" alt="">Finora Tracker</h1><p style="margin:12px 0 4px"><b>${t("slogan")}</b></p><p>${t("empty")}</p><div class="tools"><button class="main" data-act="add">${t("add")}</button><button data-act="demo">${t("demo")}</button></div></div>`;
     const o = await api("overview"), on = S.settings.widgets, parts = {};
     for (const w of on) parts[w] = await W[w](o);
     // Il riquadro del mese è a tutta larghezza: sta sempre in cima, se è visibile.

@@ -107,7 +107,7 @@ fn pdf(items: &[Item], s: &Settings, today: NaiveDate) -> Vec<u8> {
         y -= size + gap;
     };
     let ahead = stats::totals(&schedule::all(items, today, dates::year_ahead(today), today));
-    line(&[(45.0, false, &format!("Finora, {}", day(today)))], 18.0, true, 10.0);
+    line(&[(45.0, false, &format!("Finora Tracker, {}", day(today)))], 18.0, true, 10.0);
     line(&[(45.0, false, &format!("{}: {} {}, {} {}", l("Prossimi 12 mesi", "Next 12 months"), s.money(ahead.out), l("in uscita", "out"), s.money(ahead.income), l("in entrata", "in")))], 12.0, false, 14.0);
     let head = [(45.0, false, l("Nome", "Name")), (240.0, false, l("Tipo", "Type")), (330.0, false, l("Prossima", "Next due")), (470.0, true, l("Importo", "Amount")), (550.0, true, l("12 mesi", "12 months"))];
     line(&head, 10.0, true, 8.0);

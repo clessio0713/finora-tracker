@@ -57,7 +57,7 @@ impl Error {
             (Error::NotFound, _) => ("Voce non trovata.", "Entry not found."),
             (Error::BadFile, _) => ("Il file non è una copia valida. Non ho cambiato niente.", "This file is not a valid copy. Nothing was changed."),
             (Error::BadPassword, _) => ("Password sbagliata o file rovinato.", "Wrong password or damaged file."),
-            (Error::TooNew, _) => ("I dati vengono da una versione più recente: aggiorna Finora.", "The data comes from a newer version: update Finora."),
+            (Error::TooNew, _) => ("I dati vengono da una versione più recente: aggiorna Finora Tracker.", "The data comes from a newer version: update Finora Tracker."),
             (Error::Db(_), _) => ("Errore del database. Non ho salvato.", "Database error. Not saved."),
             (Error::Io(_), _) => ("Lettura o scrittura del file non riuscita.", "Could not read or write the file."),
         };

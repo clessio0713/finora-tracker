@@ -202,7 +202,7 @@ pub fn run() {
         .invoke_handler(handler())
         .run(tauri::generate_context!());
     if let Err(e) = end {
-        eprintln!("Finora non può partire: {e}");
+        eprintln!("Finora Tracker non può partire: {e}");
         std::process::exit(1);
     }
 }

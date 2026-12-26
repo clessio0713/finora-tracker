@@ -1,6 +1,6 @@
 [package]
 name = "finora-core"
-description = "Logica e database di Finora, senza interfaccia"
+description = "Logica e database di Finora Tracker, senza interfaccia"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

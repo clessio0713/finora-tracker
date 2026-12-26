@@ -27,7 +27,7 @@ function look() {
   r.style.setProperty("--accent2", onColor(s.accent) === "#fff" ? "#7c3aed" : "color-mix(in srgb,var(--accent) 60%,#fff)");
   r.style.setProperty("--link", `rgb(${link})`); r.style.setProperty("--key", "color-mix(in srgb,var(--accent) 80%,#fff)");
   $("#skip").textContent = t("skip");
-  $("#nav").innerHTML = `<b><img src="icona.png" alt="">Finora</b><p>${t("slogan")}</p>` + Object.entries(ICONS).map(([k, d]) => `<button id="n-${k}" data-act="go" data-to="${k}" ${k === tab ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t(k)}</button>`).join("");
+  $("#nav").innerHTML = `<b><img src="icona.png" alt="">Finora Tracker</b><p>${t("slogan")}</p>` + Object.entries(ICONS).map(([k, d]) => `<button id="n-${k}" data-act="go" data-to="${k}" ${k === tab ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t(k)}</button>`).join("");
 }
 async function draw() {
   const me = ++turn, focus = document.activeElement?.id;

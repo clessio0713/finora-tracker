@@ -34,10 +34,18 @@ const fits = () => js('(()=>{const v=document.querySelector("#view"),d=document.
   await step('la rilegge scegliendola dai file', async () => { js(`window.__TAURI__.core.invoke('pick_import').then(r=>window.letto=r?.count,e=>window.letto=e.message)`); await wait(2500); shot('21-scegli'); await tap(/text="finora-[^"]*\.json"/, 'il file'); await until(() => js('window.letto===11'), 'copia letta: 11 voci'); });
   await step('dati presenti dopo la chiusura', async () => { sh('am force-stop ' + P); sh(`am start -W -n ${P}/.MainActivity`); await connect(); assert.equal((await inv('items')).length, 11); });
   await step('la notifica arriva ad app chiusa', async () => {
-    await until(() => sh('dumpsys alarm').includes(P), 'avvisi programmati');
-    const mine = sh('dumpsys alarm').split('\n').filter(l => /window=/.test(l)), pkg = sh(`dumpsys package ${P}`); assert(/USE_EXACT_ALARM: granted=true/.test(pkg), 'permesso per gli allarmi esatti'); console.log('      finestre:', [...new Set(mine.map(l => l.match(/window=\S+/)[0]))].slice(0, 6).join(' ')); await js('0'); sh('input keyevent KEYCODE_HOME'); await wait(1500); sh(`am kill ${P}`);
-    const [, m, d] = due.split('-'); sh(`date ${m}${d}0901${due.slice(0, 4)}.00`); sh('am broadcast -a android.intent.action.TIME_SET > /dev/null');
-    await until(() => { const n = sh('dumpsys notification --noredact'); return n.includes('Prova Android') && /9,99/.test(n); }, 'notifica di Prova Android', 180000); sh('cmd statusbar expand-notifications'); await wait(1500); shot('30-notifica');
+    // Allarmi in attesa di Finora: dal riepilogo di sistema, solo quelli ancora da consegnare.
+    const alarms = () => sh('dumpsys alarm').split(/\n(?=\s+RTC_WAKEUP #|\s+RTC #|\s+ELAPSED)/).filter(x => /RTC_WAKEUP #/.test(x) && x.includes(P)).length;
+    assert(/USE_EXACT_ALARM: granted=true/.test(sh('dumpsys package ' + P)), 'permesso per gli allarmi esatti');
+    const full = await until(alarms, 'avvisi programmati'); await wait(4000); const n = alarms(); console.log('      avvisi in attesa:', full, '->', n);
+    // Chiudere e riaprire in fretta non deve far sparire i promemoria.
+    let least = n; for (let i = 0; i < 4; i++) { sh('input keyevent KEYCODE_HOME'); await wait(600); sh('am kill ' + P); sh(`am start -n ${P}/.MainActivity`); for (let k = 0; k < 6; k++) { await wait(250); least = Math.min(least, alarms()); } }
+    console.log('      minimo durante quattro riaperture:', least); assert(least >= n - 1, `promemoria persi: ${least} su ${n}`);
+    await wait(4000); sh('input keyevent KEYCODE_HOME'); await wait(1500); sh('am kill ' + P); console.log('      processo dopo la chiusura:', sh(`pidof ${P} || echo chiuso`), 'avvisi', alarms());
+    const [, m, d] = due.split('-'); sh('logcat -c'); sh(`date ${m}${d}0901${due.slice(0, 4)}.00`); sh('am broadcast -a android.intent.action.TIME_SET > /dev/null');
+    try { await until(() => { const x = sh('dumpsys notification --noredact'); return x.includes('Prova Android') && /9,99/.test(x); }, 'notifica di Prova Android', 90000); }
+    catch (e) { console.log('      ora:', sh('date'), '| avvisi rimasti:', alarms(), '| notifiche:', (sh('dumpsys notification --noredact').match(/android\.title=.*/g) || []).slice(0, 12).join(' ; ')); console.log(sh('logcat -d').split('\n').filter(l => /finora|Notif.*(rate|block|drop)|AlarmManager/i.test(l)).slice(-25).map(l => '      ' + l.slice(0, 210)).join('\n')); throw e; }
+    sh('cmd statusbar expand-notifications'); await wait(1500); shot('30-notifica');
   });
   const crash = sh('logcat -d').split('\n').filter(l => /RustPanic|FATAL EXCEPTION|Fatal signal/.test(l)); console.log('crash:', crash.length ? crash.slice(0, 5) : 'nessuno'); process.exit(failed || crash.some(l => /Rust/.test(l)) ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

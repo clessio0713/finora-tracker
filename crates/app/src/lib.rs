@@ -166,13 +166,18 @@ fn reschedule(app: &AppHandle) {
         if last.as_ref() == Some(&plan) {
             return;
         }
-        let _ = app.notification().cancel_all();
+        // Mai cancellare tutto e poi riscrivere: se l'app viene chiusa nel mezzo, i promemoria si perdono.
+        // Ogni avviso prende il posto del precedente con lo stesso numero; alla fine si tolgono quelli in più.
         for (id, n) in plan.iter().enumerate() {
             let Some(date) = instant(&chrono::Local, n.at).and_then(|t| time::OffsetDateTime::from_unix_timestamp(t).ok()) else { continue };
             let when = Schedule::At { date, repeating: false, allow_while_idle: true };
             if let Err(e) = app.notification().builder().id(id as i32 + 1).channel_id(CHANNEL).icon("ic_notifica").title(&n.title).body(&n.body).schedule(when).auto_cancel().show() {
                 eprintln!("avviso non programmato: {e}");
             }
+        }
+        let extra: Vec<i32> = (plan.len() as i32 + 1..=60).collect();
+        if let Err(e) = app.notification().cancel(extra) {
+            eprintln!("avvisi vecchi non tolti: {e}");
         }
         *last = Some(plan);
     });

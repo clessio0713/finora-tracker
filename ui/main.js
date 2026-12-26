@@ -1,6 +1,7 @@
 import { t, setLang } from "./i18n.js";
-import { $, S, api, esc, plain, addDays, addMonths, toast, errorText, narrow, panes, showPane, refreshPane, onBack, closeDialog, initDialog } from "./lib.js";
+import { $, S, api, esc, plain, addDays, addMonths, toast, errorText, rgb, contrast, onColor, narrow, panes, showPane, refreshPane, onBack, closeDialog, initDialog } from "./lib.js";
 import { view, render, itemRows, compare, options } from "./views.js";
+import { partIcon, partColor } from "./icone.js";
 import { ask, itemForm, itemDialog, sameFace, catForm, customForm, showFound, nums, val, dateInput } from "./forms.js";
 
 const ICONS = {
@@ -14,17 +15,16 @@ async function boot() {
   Object.assign(S, b, { builtin: new Set(b.builtin) });
   look();
 }
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
 /** Lingua, tema e colore scelto. Qualunque colore si scelga, i testi restano almeno a 4,5:1 (WCAG AA). */
 function look() {
   const s = S.settings, r = document.documentElement, dark = s.theme === "dark" || (s.theme === "auto" && matchMedia("(prefers-color-scheme:dark)").matches);
   setLang(s.lang); r.dataset.theme = dark ? "dark" : "light";
-  const a = rgb(s.accent), white = [255, 255, 255], card = rgb(dark ? "#182141" : "#e8eefb"), to = dark ? 255 : 0;
+  const a = rgb(s.accent), card = rgb(dark ? "#182141" : "#e8eefb"), to = dark ? 255 : 0;
   let link = a;
   for (let k = 0; k <= 20 && contrast(link, card) < 4.5; k++) link = a.map(v => Math.round(v + (to - v) * k / 20));
-  r.style.setProperty("--accent", s.accent); r.style.setProperty("--on-accent", contrast(a, white) >= 4.5 ? "#fff" : "#090d1a");
+  r.style.setProperty("--accent", s.accent); r.style.setProperty("--on-accent", onColor(s.accent));
+  // La testata sfuma verso il viola, o verso una tinta più chiara se sul colore scelto va il testo scuro.
+  r.style.setProperty("--accent2", onColor(s.accent) === "#fff" ? "#7c3aed" : "color-mix(in srgb,var(--accent) 60%,#fff)");
   r.style.setProperty("--link", `rgb(${link})`); r.style.setProperty("--key", "color-mix(in srgb,var(--accent) 80%,#fff)");
   $("#skip").textContent = t("skip");
   $("#nav").innerHTML = `<b><img src="icona.png" alt="">Finora</b><p>${t("slogan")}</p>` + Object.entries(ICONS).map(([k, d]) => `<button id="n-${k}" data-act="go" data-to="${k}" ${k === tab ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t(k)}</button>`).join("");
@@ -41,11 +41,14 @@ async function draw() {
 /** Sul telefono le sezioni diventano riquadri con il dato più utile; il resto si apre con un tocco. */
 function tiles() {
   panes.clear();
-  if (narrow.matches) for (const e of document.querySelectorAll("#view section[data-k]")) {
-    const h = e.querySelector("h2"), k = e.dataset.k;
-    h.remove(); panes.set(k, { title: h.innerHTML, html: e.innerHTML });
-    e.outerHTML = `<button class="tile ${e.className}" data-act="pane" data-k="${k}"><b>${h.innerHTML}</b><span>${esc(e.dataset.hint)}</span></button>`;
+  for (const e of document.querySelectorAll("#view section[data-k]")) {
+    const h = e.querySelector("h2"), k = e.dataset.k, name = h.innerHTML, title = `<i class="chip" style="--c:${partColor(k)}">${partIcon(k)}</i>${name}`;
+    h.classList.add("titled"); h.innerHTML = title;
+    if (!narrow.matches) continue;
+    h.remove(); panes.set(k, { title, html: e.innerHTML });
+    e.outerHTML = `<button class="tile" data-act="pane" data-k="${k}" style="--c:${partColor(k)}">${partIcon(k)}<b>${name}</b><span>${esc(e.dataset.hint)}</span></button>`;
   }
+  const demo = $(".tile[data-k=demo]"); if (demo) { demo.style.setProperty("--c", partColor("demo")); demo.insertAdjacentHTML("afterbegin", partIcon("demo")); }
   // I riquadri riempiono lo schermo senza diventare enormi.
   const g = $("#view>.grid,#view>.cols"); if (g) g.style.maxHeight = narrow.matches ? Math.ceil(g.children.length / 2) * 100 + "px" : "";
   refreshPane();

@@ -29,7 +29,7 @@ const call = (c, a = {}) => fetch(url + 'api/' + c, { method: 'POST', body: JSON
         if (e.tagName === 'BUTTON' && q.height < 34) out.push(`schiacciato: ${e.textContent.trim().slice(0, 20)}`);
         if (e.type === 'date') { const s = getComputedStyle(e); c.font = s.font; if (c.measureText('24/12/2026').width + 24 > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) out.push('data tagliata: ' + (e.id || 'rata')); }
         if (e.tagName === 'SELECT') { const s = getComputedStyle(e); c.font = s.font; for (const o of e.options) { const w = c.measureText(o.text).width, room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); if (w > room + 1) out.push(`troncato: ${o.text} (${Math.round(w - room)}px)`); } }
-        if (e.tagName === 'BUTTON' && e.scrollWidth - e.clientWidth > 1 && !e.matches('.tile,.day')) out.push('testo tagliato: ' + e.textContent.trim().slice(0, 20));
+        if (e.tagName === 'BUTTON' && e.scrollWidth - e.clientWidth > 1 && !e.matches('.tile,.day,#b-icon')) out.push('testo tagliato: ' + e.textContent.trim().slice(0, 20));
       }
       return [...new Set(out)];
     }, lists);
@@ -39,14 +39,16 @@ const call = (c, a = {}) => fetch(url + 'api/' + c, { method: 'POST', body: JSON
   let size; const act = s => p.locator(s).first().click(), nav = async k => { await p.click('#n-' + k); await p.waitForFunction(k => document.querySelector('#view').dataset.tab === k, k); };
   const close = async () => { for (let i = 0; i < 4 && await p.evaluate(() => document.querySelector('#dlg').open); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(60); } };
   const step = async (name, f) => { try { await f(); } catch (e) { bad.push(`${size} ${name}: ${e.message.split('\n').slice(0, 3).join(' ') + (e.stack.match(/telefono.cjs:\d+:\d+/) || '')}`); await close(); } };
-  await p.goto(url, { timeout: 20000 }); size = `${w}x${h}`; await p.setViewportSize({ width: w, height: h }); await p.waitForSelector('.empty'); await fits('vuota');
+  // tiny_http può lasciare in coda una connessione quando ne arrivano molte insieme: si riprova.
+  const load = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i === 4) throw e; } };
+  await load(() => p.goto(url, { timeout: 5000 })); size = `${w}x${h}`; await p.setViewportSize({ width: w, height: h }); await p.waitForSelector('.empty'); await fits('vuota');
   await call('samples'); const base = { flow: 'out', category: 'bills', every: 2, unit: 'm', autopay: false };
   await call('save_item', { form: { ...base, name: 'Luce e gas della casa al mare', kind: 'recurring', amount: '1260,50', start: '2026-06-20', url: 'https://a.it', cancel_url: 'https://b.it', note: 'Codice cliente 123456\nchiamare a gennaio' } });
   await call('save_category', { category: { name: 'Animali domestici', flow: 'out', color: '#2563eb' }, budget: '1500' }); await call('save_settings', { settings: (await call('bootstrap')).settings, budget: '1000' });
   const ids = Object.fromEntries((await call('items')).map(i => [i.name, i.id]));
   await call('set_price', { id: ids['Ondaradio'], from: '2027-02-01', amount: '12' });
   {
-    await call('save_settings', { settings: { ...(await call('bootstrap')).settings, lang } }); await p.reload({ timeout: 20000 }); await p.waitForSelector('.hero');
+    await call('save_settings', { settings: { ...(await call('bootstrap')).settings, lang } }); await load(() => p.reload({ timeout: 5000 })); await p.waitForSelector('.hero');
     {
       await step('pagine', async () => {
         await nav('home'); await fits('panoramica'); await nav('items'); await fits('voci', true); await nav('stats'); await fits('statistiche'); await nav('settings'); await fits('opzioni'); await nav('calendar');
@@ -69,7 +71,7 @@ const call = (c, a = {}) => fetch(url + 'api/' + c, { method: 'POST', body: JSON
     }
   }
   // Flussi: la finestra torna al riquadro da cui sei partito, e il tasto Indietro fa lo stesso.
-  await call('save_settings', { settings: { ...(await call('bootstrap')).settings, lang: 'it' } }); await p.reload({ timeout: 20000 }); await p.waitForSelector('.hero');
+  await call('save_settings', { settings: { ...(await call('bootstrap')).settings, lang: 'it' } }); await load(() => p.reload({ timeout: 5000 })); await p.waitForSelector('.hero');
   await step('flussi', async () => {
     await act('[data-k=overdue]'); const rows = () => p.locator('#dlg .pane li').count(), before = await rows(); await act('#dlg [data-act=pay]'); await p.waitForFunction(k => document.querySelectorAll('#dlg .pane li').length === k - 1, before);
     await act('#dlg .pane .open'); await p.waitForSelector('#dlg .menu'); await p.goBack(); await p.waitForSelector('#dlg .pane'); await p.goBack(); await p.waitForFunction(() => !document.querySelector('#dlg').open); assert.equal(await p.evaluate(() => document.querySelector('#view').dataset.tab), 'home');
@@ -81,7 +83,16 @@ const call = (c, a = {}) => fetch(url + 'api/' + c, { method: 'POST', body: JSON
   await step('suggerimenti del nome', async () => {
     await nav('home'); await act('[data-act=add]'); assert.equal(await p.locator('datalist,[list]').count(), 0); assert(await p.isHidden('#hints'));
     await p.fill('#i-name', 'a'); assert.equal(await p.locator('#hints button').count(), 3); await fits('suggerimenti', h === 640); const q = await p.locator('#hints').boundingBox(); assert(q.height < 45, 'più di una riga');
-    await p.fill('#i-name', 'spo'); await p.locator('#hints button').click(); assert.equal(await p.inputValue('#i-name'), 'Spotify'); assert.equal(await p.inputValue('#i-cat'), 'music'); assert(await p.isHidden('#hints')); await p.fill('#i-name', 'zzz'); assert(await p.isHidden('#hints')); await close();
+    await p.fill('#i-name', 'spo'); await p.locator('#hints button').first().click(); assert.equal(await p.inputValue('#i-name'), 'Spotify'); assert.equal(await p.inputValue('#i-cat'), 'music'); assert(await p.isHidden('#hints')); await p.fill('#i-name', 'zzz'); assert(await p.isHidden('#hints')); await close();
+  });
+  await step('icone dei servizi', async () => {
+    await nav('home'); await act('[data-act=add]'); await p.fill('#i-name', 'Netflix Premium'); assert.match(await p.getAttribute('#b-icon', 'aria-label'), /Netflix/);
+    await act('#b-icon'); await fits('icone', true); assert.equal(await p.inputValue('#s-icon'), 'video'); assert(await p.locator('#icons button').count() > 80); assert.equal(await p.locator('#icons [aria-pressed]').count(), 1);
+    await p.fill('#q-icon', 'spotify'); await fits('icone cercate', true); await p.locator('#icons button').first().click(); assert.equal(await p.inputValue('#i-name'), 'Netflix Premium'); assert.match(await p.getAttribute('#b-icon', 'aria-label'), /Spotify/);
+    await p.fill('#i-amount', '5'); await p.click('#dlg form > .acts .main'); await p.waitForFunction(() => !document.querySelector('#dlg').open); assert.equal((await call('items')).find(i => i.name === 'Netflix Premium').icon, 's-spotify');
+    await act('[data-act=add]'); await act('#b-icon'); await p.selectOption('#s-icon', 'home'); await p.locator('[data-icon=m-enel]').click(); assert.deepEqual([await p.inputValue('#i-name'), await p.inputValue('#i-cat')], ['Enel', 'bills']); await close();
+    const got = await p.evaluate(async () => { const m = await import('/icone.js'); const n = Object.keys(m.ICONS); return { n: n.length, doppi: m.SECTIONS.filter(s => new Set(s[4]).size !== s[4].length).length, orfane: m.SECTIONS.flatMap(s => s[4]).filter(k => !m.ICONS[k]).length, trova: ['Spotify Family', 'Disney+', 'Disney Plus', 'Affitto casa', 'Luce e gas', 'Il dentista', 'Amazon Prime', 'TIM fibra', 'xyzzy', 'Ondaradio'].map(m.findIcon) }; });
+    assert(got.n > 1000 && !got.doppi && !got.orfane, JSON.stringify(got)); assert.deepEqual(got.trova, ['s-spotify', 't-disney', 't-disney', 'g-key', 'g-bulb', 'g-dental', 'm-amazonprime', 'm-tim', '', '']);
   });
   await step('tastiera aperta', async () => { await p.setViewportSize({ width: 360, height: 420 }); await act('[data-act=add]'); await p.waitForTimeout(150); const q = await p.locator('#dlg form > .acts .main').boundingBox(); assert(q.y + q.height <= 420, 'Salva coperto'); await close(); });
   console.log(`${lang} ${size}, controlli: ${n}, problemi: ${bad.length}`); for (const x of bad) console.log(' ', x); console.log('errori in pagina:', errors);

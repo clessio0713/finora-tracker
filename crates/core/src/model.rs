@@ -74,6 +74,9 @@ pub struct Item {
     pub remind: Option<Vec<u16>>,
     #[serde(default)]
     pub note: String,
+    /// Icona scelta dalla raccolta; vuota = la trova l'interfaccia dal nome.
+    #[serde(default)]
+    pub icon: String,
     #[serde(default)]
     pub sample: bool,
     #[serde(default)]
@@ -130,6 +133,7 @@ impl Item {
             self.id = new_id()?;
         }
         bad(!valid_id(&self.id), "id")?;
+        bad(!self.icon.is_empty() && !valid_id(&self.icon), "icon")?;
         self.name = text(&self.name, 60).replace('\n', " ");
         self.note = text(&self.note, 1000);
         bad(self.name.is_empty(), "name")?;

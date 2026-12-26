@@ -1,12 +1,18 @@
 import { t, catName } from "./i18n.js";
-import { S, api, esc, fmt, money, short, plain, when, freq, addDays, addMonths, lastDay, mobile, narrow } from "./lib.js";
+import { ICONS, findIcon, glyph, catGlyph } from "./icone.js";
+import { S, api, esc, fmt, money, short, plain, when, freq, addDays, addMonths, lastDay, mobile, narrow, onColor } from "./lib.js";
 
 export const view = { cal: "month", date: "", year: 0, q: "", kind: "", sort: "next", found: [], cmp: null };
 const cat = id => S.categories.find(c => c.id === id);
-const color = id => cat(id)?.color || "#757575";
+export const color = id => cat(id)?.color || "#757575";
 const sel = (v, x) => v === x ? "selected" : "";
 export const options = (list, v) => list.map(([k, l]) => `<option value="${esc(k)}" ${sel(k, v)}>${esc(l)}</option>`).join("");
-const mark = o => `<span class="mark ${o.kind}" style="--c:${color(o.category)}" aria-hidden="true">${esc([...o.name][0].toUpperCase())}</span>`;
+/** Icona di una voce: quella scelta, o quella del servizio riconosciuto dal nome. */
+export const iconKey = o => ICONS[o.icon] ? o.icon : findIcon(o.name);
+const paint = o => { const k = iconKey(o); return k ? "#" + ICONS[k][1] : color(o.category); };
+/** Colore del marchio e colore leggibile sopra. */
+export const tint = o => `--c:${paint(o)};--on-c:${onColor(paint(o))}`;
+export const mark = o => { const k = iconKey(o); return `<span class="mark" aria-hidden="true">${k ? glyph(k) : catGlyph(o.category)}</span>`; };
 const amt = o => `<span class="amt ${o.flow === "in" ? "in" : ""}">${o.flow === "in" ? "+" : ""}${money(o.amount)}</span>`;
 const part = o => o.of > 1 ? ` · ${o.n + 1}/${o.of}` : "";
 
@@ -19,7 +25,7 @@ export const kindBadge = o => `<span class="badge kind">${t(o.flow === "in" ? "i
 /** Riga di una scadenza. Il pulsante di pagamento c'è solo dove il pagamento non è automatico. */
 export function occRow(o, { date = true, act = true } = {}) {
   const info = [date && (o.status === "paid" ? fmt(o.due) : o.due === S.today ? fmt(o.due, { day: "numeric", month: "short" }) : fmt(o.due, { day: "numeric", month: "short" }) + (narrow.matches && o.status !== "overdue" ? "" : `, ${when(o.due)}`)), o.status === "paid" && o.paid_on && t("paidOn", fmt(o.paid_on)), o.autopay && o.status !== "paid" && !date && t("auto")].filter(Boolean).join(" · ") + part(o);
-  return `<li class="row"><button class="open" data-act="open" data-id="${o.item}">${mark(o)}<span class="grow"><b>${esc(o.name)}</b><span class="bits">${badge(o)}<small>${info}</small></span></span>${amt(o)}</button>${act && !o.autopay && o.status !== "paid" ? `<button class="small" data-act="pay" data-id="${o.item}" data-due="${o.due}">${t(o.flow === "in" ? "got" : "pay")}</button>` : ""}</li>`;
+  return `<li class="row item" style="${tint(o)}"><button class="open" data-act="open" data-id="${o.item}">${mark(o)}<span class="grow"><b>${esc(o.name)}</b><span class="bits">${badge(o)}<small>${info}</small></span></span>${amt(o)}</button>${act && !o.autopay && o.status !== "paid" ? `<button class="small" data-act="pay" data-id="${o.item}" data-due="${o.due}">${t(o.flow === "in" ? "got" : "pay")}</button>` : ""}</li>`;
 }
 const sum = v => v.reduce((s, o) => s + o.amount, 0);
 const list = (occ, o) => occ.length ? `<ul class="list">${occ.map(x => occRow(x, o)).join("")}</ul>` : `<p class="mute">${t("nothing")}</p>`;
@@ -34,7 +40,7 @@ function monthGrid(r, dots) {
   for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
     const p = by[d] || [], n = p.length + (tr[d]?.length || 0), cls = `day ${n ? "pay" : ""} ${d === S.today ? "today" : ""} ${p.some(o => o.status === "overdue") ? "overdue" : ""}`;
     const label = `${fmt(d)}${p.length ? ": " + p.map(o => `${o.name} ${money(o.amount)}${o.status === "overdue" ? " " + t("b_overdue") : ""}`).join(", ") : ""}${tr[d] ? " " + tr[d].map(x => t("trial", x.name)).join(", ") : ""}`;
-    h += `<button class="${cls}" data-act="day" data-date="${d}" aria-label="${esc(label)}">${+d.slice(8)}${dots ? "" : p.slice(0, 3).map(o => `<em style="--c:${color(o.category)}">${esc(o.name)}</em>`).join("")}<span class="dots">${p.slice(0, 4).map(o => `<i style="--c:${color(o.category)}"></i>`).join("")}</span></button>`;
+    h += `<button class="${cls}" ${p.length ? `style="${tint(p[0])}"` : ""} data-act="day" data-date="${d}" aria-label="${esc(label)}">${+d.slice(8)}${dots ? "" : p.slice(0, 3).map(o => `<em style="--c:${color(o.category)}">${esc(o.name)}</em>`).join("")}${p[0] ? `<span class="logo1">${iconKey(p[0]) ? glyph(iconKey(p[0])) : catGlyph(p[0].category)}</span>` : ""}<span class="dots">${p.slice(1, 5).map(o => `<i style="${tint(o)}"></i>`).join("")}</span></button>`;
   }
   return `<div class="cal ${dots ? "" : "month"}">${h}</div>`;
 }
@@ -72,7 +78,7 @@ const V = {
     const o = await api("overview"), on = S.settings.widgets, parts = {};
     for (const w of on) parts[w] = await W[w](o);
     // Il riquadro del mese è a tutta larghezza: sta sempre in cima, se è visibile.
-    return `${parts.month || ""}<div class="head topbar"><div class="tools"><button class="main" data-act="add">${t("add")}</button><button data-act="custom">${t("custom")}</button></div></div>${demoBar()}<div class="grid" style="padding-top:8px">${on.filter(w => w !== "month").map(w => parts[w]).join("")}${S.samples && narrow.matches ? `<button class="tile" data-act="demoOff"><b>${t("demoT")}</b><span>${t("demoOff")}</span></button>` : ""}</div>`;
+    return `${parts.month || ""}<div class="head topbar"><div class="tools"><button class="main" data-act="add">${t("add")}</button><button data-act="custom">${t("custom")}</button></div></div>${demoBar()}<div class="grid" style="padding-top:8px">${on.filter(w => w !== "month").map(w => parts[w]).join("")}${S.samples && narrow.matches ? `<button class="tile" data-k="demo" data-act="demoOff"><b>${t("demoT")}</b><span>${t("demoOff")}</span></button>` : ""}</div>`;
   },
   async calendar() {
     view.date ||= S.today;
@@ -120,7 +126,7 @@ const V = {
       <section data-k="look" data-hint="${s.lang === "it" ? "Italiano" : "English"} · ${s.currency}"><h2>${t("look")}</h2><form class="set" id="fLook"><div class="two">${pick("lang", t("lang"), [["it", "Italiano"], ["en", "English"]], s.lang)}${pick("currency", t("currency"), S.currencies.map(c => [c, c]), s.currency)}${pick("theme", t("theme"), [["auto", t("tauto")], ["light", t("tlight")], ["dark", t("tdark")]], s.theme)}<label>${t("accent")}<input type="color" id="s-accent" value="${s.accent}"></label></div>${save}</form></section>
       <section data-k="notif" data-hint="${s.notify ? `${s.remind.join(", ")} · ${s.remind_hour}:00` : t("off")}"><h2>${t("notif")}</h2><form class="set" id="fNotif"><label class="check"><input type="checkbox" id="s-notify" ${s.notify ? "checked" : ""}>${t("notifOn")}</label><div class="two"><label>${t("remind")}<input id="s-remind" value="${s.remind.join(", ")}" inputmode="text"></label>${pick("hour", t("hour"), [...Array(24)].map((_, h) => [h, `${h}:00`]), s.remind_hour)}</div><p class="mute">${t(mobile ? "notifMob" : "notifDesk")}</p>${save}</form></section>
       <section data-k="budgets" data-hint="${s.budget ? money(s.budget) : t("noBudget")}"><h2>${t("budgets")}</h2><div class="stack"><form class="set" id="fBudget"><label>${t("budgetAll")} (${s.currency})<span class="join"><input id="s-budget" inputmode="decimal" value="${plain(s.budget)}"><button class="main">${t("save")}</button></span></label><p class="err" role="alert"></p></form></div></section>
-      <section data-k="cats" data-hint="${S.categories.length}"><h2>${t("cats")}</h2><div class="stack"><ul class="cats">${S.categories.map(c => `<li><button data-act="cat" data-id="${c.id}"><i style="--c:${c.color}"></i><span>${esc(catName(c))}${c.flow === "in" ? ` <small>${t("income")}</small>` : ""}${c.budget ? `<b>${money(c.budget)}</b>` : ""}</span></button></li>`).join("")}</ul><div><button data-act="cat">${t("newCat")}</button></div></div></section>
+      <section data-k="cats" data-hint="${S.categories.length}"><h2>${t("cats")}</h2><div class="stack"><ul class="cats">${S.categories.map(c => `<li><button data-act="cat" data-id="${c.id}"><i class="mark" style="--c:${c.color};--on-c:${onColor(c.color)}">${catGlyph(c.id)}</i><span>${esc(catName(c))}${c.flow === "in" ? ` <small>${t("income")}</small>` : ""}${c.budget ? `<b>${money(c.budget)}</b>` : ""}</span></button></li>`).join("")}</ul><div><button data-act="cat">${t("newCat")}</button></div></div></section>
       </div><p class="mute about">${t("about", S.version)}</p>`;
   },
 };
@@ -131,7 +137,7 @@ export function itemRows() {
   const row = i => {
     const late = i.overdue ? `<span class="badge overdue">${t("nLate", i.overdue)}</span>` : i.next?.due === S.today ? badge(i.next) : "";
     const bits = i.end && !i.active ? [t("cancelledOn", fmt(i.end))] : !i.active ? [t("done")] : narrow.matches ? [i.next && fmt(i.next.due, { day: "numeric", month: "short" }), i.count > 1 && `${i.progress.paid}/${i.progress.of}`] : [freq(i), i.next && `${fmt(i.next.due, { day: "numeric", month: "short" })}, ${when(i.next.due)}`, i.count > 1 && `${t("nPaid", i.progress.paid, i.progress.of)}, ${t("toPay", money(i.progress.left))}`];
-    return `<li><button class="row ${i.active ? "" : "off"}" data-act="open" data-id="${i.id}">${mark(i)}<span class="grow"><b>${esc(i.name)}</b><span class="bits">${kindBadge(i)}${late}<small>${bits.filter(Boolean).join(" · ")}</small></span></span>${amt({ flow: i.flow, amount: i.next?.amount ?? i.price })}</button></li>`;
+    return `<li class="item ${i.active ? "" : "off"}" style="${tint(i)}"><button class="row" data-act="open" data-id="${i.id}">${mark(i)}<span class="grow"><b>${esc(i.name)}</b><span class="bits">${kindBadge(i)}${late}<small>${bits.filter(Boolean).join(" · ")}</small></span></span>${amt({ flow: i.flow, amount: i.next?.amount ?? i.price })}</button></li>`;
   };
   const on = v.filter(i => i.active), off = v.filter(i => !i.active);
   return `${on.length ? `<ul>${on.map(row).join("")}</ul>` : ""}${off.length ? `<h2 style="margin-top:24px">${t("ended")}</h2><ul>${off.map(row).join("")}</ul>` : ""}` || `<p class="empty">${t(S.count ? "nores" : "empty")}</p>`;

@@ -32,7 +32,7 @@ fn migrazione_da_schema_1_con_copia() {
             INSERT INTO prices VALUES ('a', '2026-01-01', 500); PRAGMA user_version = 1;").unwrap();
     }
     let db = Db::open(dir.path()).unwrap();
-    assert_eq!((db.version().unwrap(), db.items().unwrap()[0].name.as_str()), (2, "Vecchia"));
+    assert_eq!((db.version().unwrap(), db.items().unwrap()[0].name.as_str()), (4, "Vecchia"));
     assert!(!db.was_notified("x").unwrap());
     assert!(db.backups().unwrap()[0].contains("migrazione"));
 }
@@ -93,4 +93,26 @@ fn pragma_e_vincoli() {
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(std::fs::metadata(dir.path().join(f)).unwrap().permissions().mode() & 0o077, 0, "{f}");
     }
+}
+
+/// I colori di serie si aggiornano, quelli scelti dall'utente no; lo stesso vale per le copie importate.
+#[test]
+fn tavolozza_nuova() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("finora.db");
+    {
+        let con = rusqlite::Connection::open(&db).unwrap();
+        con.execute_batch(include_str!("../migrations/0001_base.sql")).unwrap();
+        con.execute_batch(include_str!("../migrations/0002_notifiche.sql")).unwrap();
+        con.execute_batch("INSERT INTO categories VALUES ('video', '', 'out', '#0f7cb3', 5000, 0), ('music', '', 'out', '#123456', NULL, 1); PRAGMA user_version = 2;").unwrap();
+    }
+    let c = Db::open(dir.path()).unwrap().categories().unwrap();
+    let of = |id: &str| c.iter().find(|c| c.id == id).map(|c| (c.color.clone(), c.budget)).unwrap();
+    assert_eq!((of("video"), of("music")), (("#e61d1d".into(), Some(5000)), ("#123456".into(), None)));
+    let mut a = App::memory(|| "2026-12-24T10:00:00".parse().unwrap()).unwrap();
+    let mut v: Value = serde_json::from_slice(&a.export(finora_core::export::What::Json, None, None).unwrap().bytes).unwrap();
+    v["categories"][0]["color"] = json!("#0f7cb3");
+    a.offer_import(v.to_string().into_bytes()).unwrap();
+    a.call("import_confirm", &json!({ "merge": false })).unwrap();
+    assert_eq!(a.db().categories().unwrap()[0].color, "#e61d1d");
 }

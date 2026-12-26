@@ -94,3 +94,5 @@ La struttura è in [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md), il rapporto con
 ## Licenza
 
 [MIT](LICENSE): puoi usare, modificare e ridistribuire Finora, anche a pagamento, lasciando la nota di copyright.
+
+Le icone dei servizi vengono da [Simple Icons](https://simpleicons.org) (CC0 1.0) e [Tabler Icons](https://tabler.io/icons) (MIT). Dove manca un'icona libera c'è una sigla. I marchi appartengono ai rispettivi proprietari: qui servono solo a riconoscere il servizio, e Finora non è affiliata a nessuno di loro.

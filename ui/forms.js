@@ -1,6 +1,7 @@
 import { t, catName } from "./i18n.js";
-import { $, S, api, esc, fmt, money, plain, freq, FREQ, when, openDialog, narrow, errorText } from "./lib.js";
-import { options, badge, kindBadge, foundList, view } from "./views.js";
+import { $, S, api, esc, fmt, money, plain, freq, FREQ, when, openDialog, narrow, onColor, errorText } from "./lib.js";
+import { ICONS, SECTIONS, findIcon, glyph, search } from "./icone.js";
+import { options, tint, mark, iconKey, badge, kindBadge, foundList, view } from "./views.js";
 
 const val = id => $("#" + id)?.value.trim() ?? "";
 const dateInput = (id, v, attr = "") => `<input id="${id}" type="date" value="${v || ""}" placeholder="AAAA-MM-GG" ${attr}>`;
@@ -11,9 +12,10 @@ const acts = main => `<p class="err" id="fErr" role="alert"></p><div class="acts
 function showPage(k) {
   document.querySelectorAll("#fAsk [data-page]").forEach(e => e.hidden = e.dataset.page !== k);
   $("#fAsk > .acts").hidden = k !== "main"; $("#dlg .body").scrollTop = 0;
+  const h = $("#dlgT"); h.dataset.main ??= h.textContent; h.textContent = k === "icon" ? t("iconPick") : h.dataset.main;
 }
 /** Porta l'utente sul campo da correggere. */
-function mark(field) {
+function point(field) {
   document.querySelectorAll("#fAsk [aria-invalid]").forEach(e => e.removeAttribute("aria-invalid"));
   const e = field && document.querySelector(`#fAsk #i-${CSS.escape({ category: "cat", trial_end: "trial" }[field] || field)}`);
   const page = e?.closest("[data-page]"); if (page) showPage(page.dataset.page);
@@ -25,7 +27,7 @@ export function ask(title, body, main, send) {
   $("#fAsk").onsubmit = async e => {
     e.preventDefault();
     const b = e.submitter; if (b) b.disabled = true;
-    try { await send(); } catch (x) { if ($("#fErr")) { $("#fErr").textContent = errorText(x); mark(x.field); } } finally { if (b) b.disabled = false; }
+    try { await send(); } catch (x) { if ($("#fErr")) { $("#fErr").textContent = errorText(x); point(x.field); } } finally { if (b) b.disabled = false; }
   };
   if (!narrow.matches) $("#fAsk input:not([type=checkbox])")?.focus();
 }
@@ -34,11 +36,12 @@ export function itemForm(x, done) {
   // x: voce esistente { item, summary } oppure valori iniziali.
   const old = x?.item, i = old || { name: "", kind: "subscription", flow: "out", category: "other", every: 1, unit: "m", start: S.today, autopay: true, plan: [], ...x };
   const price = old ? x.summary.price : i.amount, f = i.every + i.unit, preset = FREQ.includes(f);
+  let icon = i.icon || "";
   let plan = i.plan.map(r => ({ due: r.due, amount: plain(r.amount) }));
   const backBtn = label => `<div class="acts"><button type="button" class="main" data-go="main">${label}</button></div>`;
   const body = `<div data-page="main" class="stack">
     <div class="two"><label>${t("flow")}<select id="i-flow">${options([["out", t("expense")], ["in", t("income")]], i.flow)}</select></label><label>${t("type")}<select id="i-kind"></select></label></div>
-    <label>${t("name")}<input id="i-name" maxlength="60" autocomplete="off" value="${esc(i.name)}"></label><div id="hints" class="hints" hidden></div>
+    <div class="named"><button type="button" id="b-icon" data-go="icon"></button><label>${t("name")}<input id="i-name" maxlength="60" autocomplete="off" value="${esc(i.name)}"></label></div><div id="hints" class="hints" hidden></div>
     <div class="two"><label id="l-amount">${t("amountEach")} (${S.settings.currency})<input id="i-amount" inputmode="decimal" value="${plain(price)}"></label><label id="l-freq">${t("freq")}<select id="i-freq">${options([...FREQ.map(k => [k, t("f" + k)]), ["x", t("fx")]], preset ? f : "x")}</select></label></div>
     <div class="two" id="b-price" hidden><label>${t("priceMode")}<select id="i-pmode">${options([["from", t("priceSince")], ["fix", t("priceFix")]], "from")}</select></label><label id="l-pfrom">${t("priceFrom")}${dateInput("i-pfrom", x?.summary?.next?.due || S.today)}</label></div>
     <div class="two" id="b-every"><label>${t("every")}<input id="i-every" type="number" min="1" max="365" value="${i.every}"></label><label>${t("unit")}<select id="i-unit">${options(["d", "w", "m"].map(u => [u, t(u)]), i.unit)}</select></label></div>
@@ -47,6 +50,8 @@ export function itemForm(x, done) {
     <div><label class="check"><input type="checkbox" id="i-auto" ${i.autopay ? "checked" : ""}>${t("autopay")}</label>
     <label class="check" id="l-already"><input type="checkbox" id="i-already" checked>${t("already")}</label></div>
     <div class="tools"><button type="button" class="small" data-go="more">${t("more")}</button><button type="button" class="small" id="b-plan" data-go="plan">${t("planBtn")}</button></div></div>
+  <div data-page="icon" class="stack" hidden><input id="q-icon" type="search" autocomplete="off" placeholder="${t("search")}" aria-label="${t("iconSearch")}"><select id="s-icon" aria-label="${t("iconPart")}">${SECTIONS.map(s => `<option value="${s[0]}">${esc(s[S.settings.lang === "it" ? 1 : 2])}</option>`).join("")}</select>
+    <div id="icons" class="icons"></div><div class="acts"><button type="button" id="auto-icon">${t("iconAuto")}</button><button type="button" class="main" data-go="main">${t("backTo")}</button></div></div>
   <div data-page="plan" class="stack" hidden><label class="check"><input type="checkbox" id="i-custom" ${plan.length ? "checked" : ""}>${t("usePlan")}</label><div id="plan" class="stack"></div>${backBtn(t("planDone"))}</div>
   <div data-page="more" class="stack" hidden>
     <div class="two"><label class="only-sub">${t("trialEnd")}${dateInput("i-trial", i.trial_end)}</label><label>${t("ownRemind")}<input id="i-remind" value="${i.remind ? i.remind.join(", ") : ""}" placeholder="${t("remindHint")}"></label></div>
@@ -63,7 +68,7 @@ export function itemForm(x, done) {
       id: old?.id || "", name: val("i-name"), kind, flow: val("i-flow"), category: val("i-cat"), amount: custom && plan.length ? "1" : val("i-amount"),
       price_from: changed && val("i-pmode") === "from" ? val("i-pfrom") || null : null, every: fr === "x" ? +val("i-every") : parseInt(fr), unit: fr === "x" ? val("i-unit") : fr.slice(-1),
       start: custom && plan.length ? plan[0].due : val("i-start"), count: kind === "instalment" ? +val("i-count") : null, trial_end: val("i-trial") || null, plan: custom ? plan : [],
-      autopay: $("#i-auto").checked, already_paid: $("#i-already").checked, url: val("i-url"), cancel_url: val("i-curl"), low_use: $("#i-low").checked, remind: val("i-remind") ? nums(val("i-remind")) : null, note: val("i-note"),
+      autopay: $("#i-auto").checked, already_paid: $("#i-already").checked, url: val("i-url"), cancel_url: val("i-curl"), low_use: $("#i-low").checked, remind: val("i-remind") ? nums(val("i-remind")) : null, note: val("i-note"), icon,
     };
     const dates = [form.start, form.trial_end, form.price_from, ...plan.map(r => r.due)].filter(d => d != null);
     if (dates.some(d => !/^\d{4}-\d\d-\d\d$/.test(d))) throw { code: "invalid", field: "start", message: t("badDate") };
@@ -89,10 +94,33 @@ export function itemForm(x, done) {
   }
   /** Fino a tre servizi noti, su una riga, solo mentre si scrive: l'elenco di Android coprirebbe tastiera e campi. */
   function hints() {
-    const q = val("i-name").toLowerCase(), hit = q && val("i-flow") === "out" ? S.services.map(s => s[0]).filter(s => s.toLowerCase() !== q && s.toLowerCase().split(" ").some((_, k, w) => w.slice(k).join(" ").startsWith(q))).slice(0, 3) : [];
+    const q = val("i-name").toLowerCase(), hit = q && val("i-flow") === "out" ? [...new Set([...S.services.map(s => s[0]), ...Object.entries(ICONS).filter(([k]) => !k.startsWith("g-")).map(([, v]) => v[0])])].filter(s => s.toLowerCase() !== q && s.toLowerCase().split(" ").some((_, k, w) => w.slice(k).join(" ").startsWith(q))).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)).slice(0, 3) : [];
     $("#hints").hidden = !hit.length;
     $("#hints").innerHTML = hit.map(s => `<button type="button" class="small" data-name="${esc(s)}">${esc(s)}</button>`).join("");
   }
+  /** L'icona accanto al nome è quella che la voce avrà davvero. */
+  function showIcon() {
+    const o = { name: val("i-name"), icon, category: val("i-cat") }, b = $("#b-icon"), k = iconKey(o);
+    b.style = tint(o); b.innerHTML = mark(o); b.setAttribute("aria-label", t("iconPick") + (k ? ": " + ICONS[k][0] : ""));
+  }
+  const label = k => S.settings.lang === "en" && ICONS[k][4] || ICONS[k][0];
+  function drawIcons() {
+    const q = val("q-icon"), keys = q ? search(q).slice(0, 80) : SECTIONS.find(s => s[0] === val("s-icon"))[4], now = iconKey({ name: val("i-name"), icon });
+    $("#icons").innerHTML = keys.map(k => `<button type="button" data-icon="${k}" ${k === now ? 'aria-pressed="true"' : ""} style="--c:#${ICONS[k][1]};--on-c:${onColor("#" + ICONS[k][1])}"><span class="mark" aria-hidden="true">${glyph(k)}</span><small>${esc(label(k))}</small></button>`).join("") || `<p class="mute">${t("nores")}</p>`;
+    $("#icons").scrollTop = 0;
+  }
+  function openIcons() {
+    const k = iconKey({ name: val("i-name"), icon }), s = SECTIONS.find(s => s[4].includes(k)) || SECTIONS.find(s => s[3] === val("i-cat")) || SECTIONS[0];
+    $("#q-icon").value = ""; $("#s-icon").value = s[0]; drawIcons();
+  }
+  /** Alla scelta, un nome vuoto prende quello del servizio e una voce nuova la categoria della sezione. */
+  $("#icons").onclick = e => {
+    const k = e.target.closest("[data-icon]")?.dataset.icon; if (!k) return;
+    if (!val("i-name")) { $("#i-name").value = label(k).slice(0, 60); $("#i-name").dispatchEvent(new Event("input", { bubbles: true })); $("#hints").hidden = true; }
+    if (!old && val("i-flow") === "out") $("#i-cat").value = (SECTIONS.find(s => s[0] === val("s-icon") && s[4].includes(k)) || SECTIONS.find(s => s[4].includes(k)))[3];
+    icon = findIcon(val("i-name")) === k ? "" : k; showIcon(); showPage("main");
+  };
+  $("#auto-icon").onclick = () => { icon = ""; showIcon(); showPage("main"); };
   $("#hints").onpointerdown = e => e.preventDefault(); // la tastiera resta aperta
   $("#hints").onclick = e => { const b = e.target.closest("[data-name]"); if (b) { $("#i-name").value = b.dataset.name; $("#i-name").dispatchEvent(new Event("input", { bubbles: true })); } };
   function kinds() {
@@ -109,12 +137,15 @@ export function itemForm(x, done) {
     $("#l-already").hidden = !!old || $("#i-auto").checked || val("i-start") >= S.today;
     $("#b-price").hidden = !old || custom || k === "single" || val("i-amount") === plain(price); $("#l-pfrom").hidden = val("i-pmode") !== "from";
   }
-  kinds(); drawPlan(); sync();
-  $("#fAsk").onclick = e => { const g = e.target.closest("[data-go]"); if (g) { showPage(g.dataset.go); if (g.dataset.go === "plan" && !$("#i-custom").checked) { $("#i-custom").checked = true; drawPlan(); } sync(); } };
+  kinds(); drawPlan(); sync(); showIcon();
+  $("#fAsk").onclick = e => { const g = e.target.closest("[data-go]"); if (g) { showPage(g.dataset.go); if (g.dataset.go === "icon") openIcons(); if (g.dataset.go === "plan" && !$("#i-custom").checked) { $("#i-custom").checked = true; drawPlan(); } sync(); } };
   $("#fAsk").oninput = e => {
     const id = e.target.id;
     if (id === "i-flow") kinds();
     if (id === "i-kind" && !old) $("#i-auto").checked = ["subscription", "instalment"].includes(val("i-kind"));
+    if (["i-name", "i-cat", "i-flow"].includes(id)) showIcon();
+    if (id === "s-icon") $("#q-icon").value = "";
+    if (id === "q-icon" || id === "s-icon") drawIcons();
     if (id === "i-name") hints();
     if (id === "i-name" && !old) {
       const s = S.services.find(s => s[0].toLowerCase() === val("i-name").toLowerCase());
@@ -141,8 +172,7 @@ export async function itemDialog(id, show = "") {
     return openDialog(`<h2 id="dlgT">${esc(i.name)}: ${title.toLowerCase()}</h2><div class="body">${body}</div><div class="acts"><button data-act="open" data-id="${i.id}">${t("backTo")}</button></div>`);
   }
   const go = (k, label, c = "") => `<button data-act="face" data-id="${i.id}" data-k="${k}">${label}${c && ` <span class="mute">${c}</span>`}</button>`;
-  openDialog(`<h2 id="dlgT">${esc(i.name)}</h2><div class="body stack"><div><div class="big">${i.flow === "in" ? "+" : ""}${money(n?.amount ?? s.price)}</div>
-    <p class="bits">${kindBadge(i)}${s.overdue ? `<span class="badge overdue">${t("nLate", s.overdue)}</span>` : n ? badge(n) : ""}</p></div>
+  openDialog(`<div class="band" style="${tint(i)}">${mark(i)}<div><h2 id="dlgT">${esc(i.name)}</h2><div class="big">${i.flow === "in" ? "+" : ""}${money(n?.amount ?? s.price)}</div></div></div><div class="body stack"><div><p class="bits">${kindBadge(i)}${s.overdue ? `<span class="badge overdue">${t("nLate", s.overdue)}</span>` : n ? badge(n) : ""}</p></div>
     <div><p>${freq(i)} · ${esc(catName(cat))}${i.autopay ? " · " + t("auto") : ""}</p><p>${n ? `${t(sub ? "renews" : "dueOn", fmt(n.due, { weekday: "short", day: "numeric", month: "long", year: "numeric" }))}, ${when(n.due)}` : stopped ? t("cancelledOn", fmt(i.end)) : t("done")}</p>
     ${s.progress?.of > 1 ? `<p>${t("nPaid", s.progress.paid, s.progress.of)}, ${t("toPay", money(s.progress.left))}</p><div class="bar"><i style="width:${s.progress.paid / s.progress.of * 100}%"></i></div>` : one ? "" : `<p>${t("y12")}: <b>${money(s.yearly)}</b></p>`}</div>
     ${i.trial_end && i.trial_end >= S.today ? `<p class="tip">${esc(t("trialEnds", i.name, when(i.trial_end)))}</p>` : ""}${i.note ? `<p class="tip note">${esc(i.note)}</p>` : ""}

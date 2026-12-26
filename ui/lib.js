@@ -21,6 +21,12 @@ export function errorText(e) {
   return t("offline");
 }
 
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+export const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+export const onColor = h => contrast(rgb(h), [255, 255, 255]) >= 4.5 ? "#fff" : "#090d1a";
+export { rgb };
+
 const utc = s => new Date(s + "T00:00:00Z");
 export const fmt = (d, o = { day: "numeric", month: "short", year: "numeric" }) => new Intl.DateTimeFormat(locale(), { ...o, timeZone: "UTC" }).format(utc(d));
 export const money = c => new Intl.NumberFormat(locale(), { style: "currency", currency: S.settings.currency, useGrouping: "always" }).format(c / 100);
@@ -64,7 +70,7 @@ export function openDialog(html, key = null) {
   // Il fuoco sul titolo: su un campo aprirebbe subito la tastiera.
   const h = $("#dlgT"); h.tabIndex = -1; h.focus();
 }
-export const showPane = k => openDialog(`<h2 id="dlgT">${panes.get(k).title}</h2><div class="body pane">${panes.get(k).html}</div><div class="acts"><button data-act="close">${t("close")}</button></div>`, k);
+export const showPane = k => openDialog(`<h2 id="dlgT" class="titled">${panes.get(k).title}</h2><div class="body pane">${panes.get(k).html}</div><div class="acts"><button data-act="close">${t("close")}</button></div>`, k);
 export const refreshPane = () => { if ($("#dlg").open && pane && panes.has(pane)) showPane(pane); };
 export const closeDialog = () => { if (back && panes.has(back)) showPane(back); else if ($("#dlg").open) $("#dlg").close(); };
 // Il tasto Indietro del telefono torna al riquadro o chiude la finestra, invece di uscire dall'app.

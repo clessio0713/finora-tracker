@@ -49,15 +49,43 @@ impl Settings {
     }
 }
 
-/// Categorie di serie: le prime dodici sono quelle della versione 1. Tinte dal ciano al viola, leggibili con testo
-/// bianco sopra (4,5:1) e distinguibili dallo sfondo scuro (3:1).
+/// Categorie di serie: le prime dodici sono quelle della versione 1. Una tinta viva per ognuna, leggibile con
+/// il bianco sopra (4,5:1) e distinguibile dallo sfondo scuro (3:1).
 pub const BUILTIN: &[(&str, Flow, &str)] = &[
-    ("video", Flow::Out, "#0f7cb3"), ("music", Flow::Out, "#7454d4"), ("software", Flow::Out, "#3269e2"), ("cloud", Flow::Out, "#0c8097"),
-    ("games", Flow::Out, "#894ad2"), ("news", Flow::Out, "#1e70cf"), ("fitness", Flow::Out, "#0b8379"), ("home", Flow::Out, "#545fd4"),
-    ("phone", Flow::Out, "#1a75b6"), ("insurance", Flow::Out, "#6661f2"), ("shopping", Flow::Out, "#ac31c5"), ("other", Flow::Out, "#657092"),
-    ("bills", Flow::Out, "#206fed"), ("food", Flow::Out, "#1f777a"), ("transport", Flow::Out, "#167a9b"), ("health", Flow::Out, "#e01279"), ("taxes", Flow::Out, "#9840cf"),
-    ("salary", Flow::In, "#137c86"), ("refund", Flow::In, "#0b8470"), ("other_in", Flow::In, "#2c6eb0"),
+    ("video", Flow::Out, "#e61d1d"), ("music", Flow::Out, "#c31fdc"), ("software", Flow::Out, "#336dec"), ("cloud", Flow::Out, "#097cb1"),
+    ("games", Flow::Out, "#8b53ec"), ("news", Flow::Out, "#ae6109"), ("fitness", Flow::Out, "#d3420d"), ("home", Flow::Out, "#0b8558"),
+    ("phone", Flow::Out, "#6464e9"), ("insurance", Flow::Out, "#0c818e"), ("shopping", Flow::Out, "#dd1981"), ("other", Flow::Out, "#687590"),
+    ("bills", Flow::Out, "#996c04"), ("food", Flow::Out, "#508217"), ("transport", Flow::Out, "#0b8377"), ("health", Flow::Out, "#e51747"), ("taxes", Flow::Out, "#a6653f"),
+    ("salary", Flow::In, "#13863d"), ("refund", Flow::In, "#0f8469"), ("other_in", Flow::In, "#27862a"),
 ];
+/// Colori di serie delle versioni precedenti: chi non li aveva cambiati riceve quelli nuovi.
+const OLD_COLORS: &[(&str, &str)] = &[
+    ("video", "#0f7cb3"),
+    ("music", "#7454d4"),
+    ("software", "#3269e2"),
+    ("cloud", "#0c8097"),
+    ("games", "#894ad2"),
+    ("news", "#1e70cf"),
+    ("fitness", "#0b8379"),
+    ("home", "#545fd4"),
+    ("phone", "#1a75b6"),
+    ("insurance", "#6661f2"),
+    ("shopping", "#ac31c5"),
+    ("other", "#657092"),
+    ("bills", "#206fed"),
+    ("food", "#1f777a"),
+    ("transport", "#167a9b"),
+    ("health", "#e01279"),
+    ("taxes", "#9840cf"),
+    ("salary", "#137c86"),
+    ("refund", "#0b8470"),
+    ("other_in", "#2c6eb0"),
+];
+pub fn refresh_color(c: &mut Category) {
+    if let Some(b) = BUILTIN.iter().find(|b| b.0 == c.id).filter(|_| OLD_COLORS.contains(&(c.id.as_str(), c.color.as_str()))) {
+        c.color = b.2.into();
+    }
+}
 pub fn builtin_categories() -> Vec<Category> {
     BUILTIN.iter().map(|(id, flow, color)| Category { id: id.to_string(), name: String::new(), flow: *flow, color: color.to_string(), budget: None }).collect()
 }

@@ -82,6 +82,8 @@ pub struct ItemForm {
     pub remind: Option<Vec<u16>>,
     #[serde(default)]
     pub note: String,
+    #[serde(default)]
+    pub icon: String,
 }
 #[derive(Debug, Deserialize)]
 pub struct FormRate {
@@ -137,6 +139,7 @@ pub struct Summary {
     pub end: Option<NaiveDate>,
     pub trial_end: Option<NaiveDate>,
     pub autopay: bool,
+    pub icon: String,
     pub price: i64,
     pub next: Option<Occurrence>,
     pub active: bool,
@@ -396,7 +399,7 @@ impl App {
         let plan = f.plan.into_iter().map(|r| Ok(Rate { due: r.due, amount: cents(&r.amount)? })).collect::<Result<Vec<_>>>()?;
         let mut item = Item {
             id: f.id, name: f.name, kind: f.kind, flow: f.flow, category: f.category, every: f.every, unit: f.unit, start: f.start, count: f.count, trial_end: f.trial_end,
-            autopay: f.autopay, url: f.url, cancel_url: f.cancel_url, low_use: f.low_use, remind: f.remind, note: f.note, sample: false,
+            autopay: f.autopay, url: f.url, cancel_url: f.cancel_url, low_use: f.low_use, remind: f.remind, note: f.note, icon: f.icon, sample: false,
             end: None, prices: vec![], plan, settled_until: None, payments: vec![],
         };
         if item.plan.is_empty() || item.kind != Kind::Instalment {
@@ -501,7 +504,7 @@ fn current_price(i: &Item, today: NaiveDate) -> i64 {
 }
 fn summary(i: &Item, today: NaiveDate) -> Summary {
     Summary {
-        id: i.id.clone(), name: i.name.clone(), kind: i.kind, flow: i.flow, category: i.category.clone(), every: i.every, unit: i.unit, count: i.count, end: i.end, trial_end: i.trial_end, autopay: i.autopay,
+        id: i.id.clone(), name: i.name.clone(), kind: i.kind, flow: i.flow, category: i.category.clone(), every: i.every, unit: i.unit, count: i.count, end: i.end, trial_end: i.trial_end, autopay: i.autopay, icon: i.icon.clone(),
         price: current_price(i, today), next: i.next(today), active: i.active(today), overdue: i.overdue(today).len(), progress: i.progress(today), yearly: i.yearly(today, false),
     }
 }
@@ -510,7 +513,7 @@ fn samples(today: NaiveDate) -> Result<Vec<Item>> {
     let make = |name: &str, kind, category: &str, amount, every, in_days, past: i32| Item {
         id: String::new(), name: name.into(), kind, flow: Flow::Out, category: category.into(), every, unit: Unit::M,
         start: dates::months(dates::plus(today, in_days), -(every as i32) * past), count: None, end: None, trial_end: None, prices: vec![], plan: vec![], autopay: true, settled_until: None,
-        url: String::new(), cancel_url: String::new(), low_use: false, remind: None, note: String::new(), sample: true, payments: vec![],
+        url: String::new(), cancel_url: String::new(), low_use: false, remind: None, note: String::new(), icon: String::new(), sample: true, payments: vec![],
     }
     .priced(amount);
     use Kind::*;

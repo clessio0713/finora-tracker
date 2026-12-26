@@ -15,7 +15,9 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
   const step = async (n, f) => { try { await f(); console.log('ok  ', n); } catch (e) { console.log('NO  ', n, '\n', e.message.slice(0, 700)); process.exitCode = 1; if (shots) await p.screenshot({ path: path.join(shots, 'errore.png') }); await p.evaluate(() => document.querySelector('#dlg').open && document.querySelector('#dlg').close()); } };
   const fill = (id, v) => p.fill('#i-' + id, v);
   const save = async () => { await p.evaluate(() => document.querySelector('#view').firstElementChild.dataset.old = 1); await p.click('#dlg form > .acts .main'); await p.waitForFunction(() => !document.querySelector('#dlg').open && !document.querySelector('[data-old]')); };
-  await p.goto('http://127.0.0.1:8124/', { timeout: 20000 });
+  // tiny_http può lasciare in coda una connessione quando ne arrivano molte insieme: si riprova.
+  const load = async f => { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i === 4) throw e; } };
+  await load(() => p.goto('http://127.0.0.1:8124/', { timeout: 5000 }));
 
   await step('abbonamento con servizio noto, errore accanto ai campi', async () => {
     await btn('Aggiungi').click(); await fill('name', 'netflix'); await fill('amount', 'boh'); await fill('start', '2026-10-10');
@@ -110,8 +112,8 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
     let seen = 0;
     for (const theme of ['dark', 'light']) for (const accent of ['#2563eb', '#ffd23f', '#0b0b12', '#ffffff']) {
       await nav('settings'); await p.selectOption('#s-theme', theme); await p.fill('#s-accent', accent); await p.locator('#fLook .main').click(); await p.waitForFunction(([t, a]) => document.documentElement.dataset.theme === t && document.documentElement.style.getPropertyValue('--accent') === a, [theme, accent]);
-      for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); const r = await audit(); seen += r.seen; assert.deepEqual(r.bad, [], `${theme} ${accent} ${k}`); }
-      await nav('items'); await p.locator('#rows').getByText('Luce', { exact: true }).click(); await p.waitForSelector('#dlg[open]'); await p.waitForTimeout(200); assert.deepEqual((await audit()).bad, [], `${theme} ${accent} scheda`); await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
+      for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); const r = await audit(); seen += r.seen; assert.deepEqual(r.bad, [], `${theme} ${accent} ${k}: ${r.bad.join(' | ')}`); }
+      await nav('items'); await p.locator('#rows').getByText('Luce', { exact: true }).click(); await p.waitForSelector('#dlg[open]'); await p.waitForTimeout(200); { const q = (await audit()).bad; assert.deepEqual(q, [], `${theme} ${accent} scheda: ${q.join(' | ')}`); }; await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#dlg').open);
     }
     console.log('     testi controllati:', seen); assert(seen > 1500);
     await nav('settings'); await p.selectOption('#s-theme', 'dark'); await p.fill('#s-accent', '#2563eb'); await p.locator('#fLook .main').click(); await p.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.style.getPropertyValue('--accent') === '#2563eb');
@@ -119,7 +121,7 @@ const srv = spawn(path.join(root, 'target/debug/examples/prova'), [data, files],
   await step('ogni controllo ha un nome', async () => {
     for (const k of ['home', 'calendar', 'items', 'stats', 'settings']) { await nav(k); const bad = await p.$$eval('button,input,select,textarea', e => e.filter(x => x.offsetParent && !x.innerText?.trim() && !x.getAttribute('aria-label') && !x.labels?.length).map(x => x.outerHTML.slice(0, 90))); assert.deepEqual(bad, []); }
   });
-  await step('i dati restano dopo il riavvio della pagina', async () => { await p.reload(); await p.waitForSelector('.hero'); assert.equal(await p.locator('html').getAttribute('lang'), 'en'); });
+  await step('i dati restano dopo il riavvio della pagina', async () => { await load(() => p.reload({ timeout: 5000 })); await p.waitForSelector('.hero'); assert.equal(await p.locator('html').getAttribute('lang'), 'en'); });
   if (shots) { await p.setViewportSize({ width: 390, height: 844 }); await nav('items'); await btn('Add').click(); await p.waitForTimeout(300); await p.screenshot({ path: path.join(shots, 'modulo.png') }); await p.keyboard.press('Escape'); await p.getByText('netflix', { exact: true }).click(); await p.waitForSelector('#dlg[open]'); await p.waitForTimeout(300); await p.screenshot({ path: path.join(shots, 'scheda.png') }); }
   console.log('errori in pagina:', errors); if (errors.length) process.exitCode = 1;
   await b.close(); srv.kill();

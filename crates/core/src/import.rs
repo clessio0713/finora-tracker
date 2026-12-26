@@ -58,6 +58,7 @@ impl OldItem {
             low_use: self.low,
             remind: None,
             note: String::new(),
+            icon: String::new(),
             sample: self.sample,
             payments: vec![],
         }.validated()
@@ -100,6 +101,7 @@ impl Backup {
         if !unique(self.items.len(), self.items.iter().map(|i| &*i.id).collect()) || !unique(self.categories.len(), self.categories.iter().map(|c| &*c.id).collect()) {
             return Err(Error::BadFile);
         }
+        self.categories.iter_mut().for_each(settings::refresh_color);
         // Le categorie di serie ci sono sempre, con il loro verso.
         for b in settings::builtin_categories() {
             match self.categories.iter().find(|c| c.id == b.id) {

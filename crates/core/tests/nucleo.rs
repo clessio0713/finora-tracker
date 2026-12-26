@@ -386,3 +386,12 @@ fn copie_di_scadenze_2() {
     assert!(b.offer_import(old.to_vec()).unwrap().encrypted);
     assert_eq!(b.call("import_confirm", &json!({ "password": "password lunga", "merge": false })).unwrap()["count"], 10);
 }
+
+#[test]
+fn icona_del_servizio() {
+    let mut a = app();
+    let id = save(&mut a, json!({ "icon": "s-netflix" }));
+    assert_eq!(a.call("item", &json!({ "id": id })).unwrap()["ahead"][0]["icon"], "s-netflix");
+    assert_eq!(a.call("items", &json!({})).unwrap()[0]["icon"], "s-netflix");
+    assert_eq!(code(a.call("save_item", &form(json!({ "icon": "<svg onload=x>" })))), "invalid_icon");
+}

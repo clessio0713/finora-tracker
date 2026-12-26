@@ -4,7 +4,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row, Transaction};
 use std::{collections::HashMap, path::{Path, PathBuf}};
 
 /// Una migrazione pubblicata non si modifica più: se ne aggiunge un'altra in fondo.
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_base.sql"), include_str!("../migrations/0002_notifiche.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_base.sql"), include_str!("../migrations/0002_notifiche.sql"), include_str!("../migrations/0003_colori.sql"), include_str!("../migrations/0004_icone.sql")];
 const KEEP_BACKUPS: usize = 10;
 
 pub struct Db {
@@ -125,7 +125,7 @@ impl Db {
         let mut plan = rows(&self.con, "SELECT item_id, due, amount FROM plan WHERE ?1 IS NULL OR item_id = ?1 ORDER BY item_id, due", id, |r| Ok(Rate { due: r.get(1)?, amount: r.get(2)? }))?;
         let mut payments = rows(&self.con, "SELECT item_id, due, paid_on, amount FROM payments WHERE ?1 IS NULL OR item_id = ?1 ORDER BY item_id, due", id, |r| Ok(Payment { due: r.get(1)?, paid_on: r.get(2)?, amount: r.get(3)? }))?;
         let mut q = self.con.prepare_cached(
-            "SELECT id, name, kind, flow, category, every, unit, start, count, end_on, trial_end, autopay, settled_until, url, cancel_url, low_use, remind, note, sample
+            "SELECT id, name, kind, flow, category, every, unit, start, count, end_on, trial_end, autopay, settled_until, url, cancel_url, low_use, remind, note, sample, icon
              FROM items WHERE ?1 IS NULL OR id = ?1 ORDER BY name COLLATE NOCASE, id")?;
         let v = q.query_map([id], |r| {
             let id: String = r.get(0)?;
@@ -153,6 +153,7 @@ impl Db {
                 remind: remind.and_then(|j| serde_json::from_str(&j).ok()),
                 note: r.get(17)?,
                 sample: r.get(18)?,
+                icon: r.get(19)?,
             })
         })?;
         Ok(v.collect::<rusqlite::Result<_>>()?)
@@ -253,9 +254,9 @@ fn write_item(tx: &Transaction, i: &Item) -> Result<()> {
     if flow != Some(i.flow) {
         return Err(Error::Invalid("category"));
     }
-    tx.prepare_cached("INSERT INTO items VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)")?.execute(params![
+    tx.prepare_cached("INSERT INTO items VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)")?.execute(params![
         i.id, i.name, enum_text(&i.kind), enum_text(&i.flow), i.category, i.every, enum_text(&i.unit), i.start, i.count, i.end, i.trial_end, i.autopay, i.settled_until, i.url, i.cancel_url, i.low_use,
-        i.remind.as_ref().map(serde_json::to_string).transpose()?, i.note, i.sample
+        i.remind.as_ref().map(serde_json::to_string).transpose()?, i.note, i.sample, i.icon
     ])?;
     let mut q = tx.prepare_cached("INSERT INTO prices VALUES (?1, ?2, ?3)")?;
     for p in &i.prices {

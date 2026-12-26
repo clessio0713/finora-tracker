@@ -26,6 +26,7 @@ pub struct Occurrence {
     pub status: Status,
     pub paid_on: Option<NaiveDate>,
     pub autopay: bool,
+    pub icon: String,
 }
 
 impl Item {
@@ -75,6 +76,7 @@ impl Item {
             status: if pay.is_some() || settled { Status::Paid } else if due < today { Status::Overdue } else { Status::Due },
             paid_on: pay.map(|p| p.paid_on),
             autopay: self.autopay,
+            icon: self.icon.clone(),
         }
     }
     pub fn occurrences(&self, from: NaiveDate, to: NaiveDate, today: NaiveDate) -> impl Iterator<Item = Occurrence> + '_ {

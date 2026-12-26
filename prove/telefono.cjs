@@ -85,6 +85,13 @@ const call = (c, a = {}) => fetch(url + 'api/' + c, { method: 'POST', body: JSON
     await p.fill('#i-name', 'a'); assert.equal(await p.locator('#hints button').count(), 3); await fits('suggerimenti', h === 640); const q = await p.locator('#hints').boundingBox(); assert(q.height < 45, 'più di una riga');
     await p.fill('#i-name', 'spo'); await p.locator('#hints button').first().click(); assert.equal(await p.inputValue('#i-name'), 'Spotify'); assert.equal(await p.inputValue('#i-cat'), 'music'); assert(await p.isHidden('#hints')); await p.fill('#i-name', 'zzz'); assert(await p.isHidden('#hints')); await close();
   });
+  await step('icone nel calendario', async () => {
+    const base = { kind: 'subscription', flow: 'out', category: 'video', amount: '5', every: 1, unit: 'm', autopay: true, start: '2026-12-17' }, ids = [];
+    for (const name of ['Netflix', 'Spotify', 'Disney+', 'TIM', 'DAZN']) ids.push((await call('save_item', { form: { ...base, name } })).id);
+    await nav('home'); await nav('calendar'); await act('[data-k=month]'); const cell = p.locator('.day[data-date="2026-12-17"]'); await cell.locator('.mini').first().waitFor(); assert.equal(await cell.locator('.mini').count(), 4); assert.match(await cell.locator('.more').innerText(), /\+2/); await fits('calendario con icone');
+    const inside = await cell.evaluate(c => { const q = c.getBoundingClientRect(); return [...c.querySelectorAll('.mini')].every(m => { const r = m.getBoundingClientRect(); return r.left >= q.left && r.right <= q.right && r.bottom <= q.bottom + 1; }); }); assert(inside, 'icone fuori dal giorno');
+    for (const id of ids.slice(1)) await call('delete_item', { id }); await nav('home'); await nav('calendar'); await cell.locator('.logo1 svg').waitFor(); await act('[data-k=year]'); await p.waitForSelector('.year .mini'); await fits('anno con icone'); await act('[data-k=month]'); await call('delete_item', { id: ids[0] }); await nav('home');
+  });
   await step('icone dei servizi', async () => {
     await nav('home'); await act('[data-act=add]'); await p.fill('#i-name', 'Netflix Premium'); assert.match(await p.getAttribute('#b-icon', 'aria-label'), /Netflix/);
     await act('#b-icon'); await fits('icone', true); assert.equal(await p.inputValue('#s-icon'), 'video'); assert(await p.locator('#icons button').count() > 80); assert.equal(await p.locator('#icons [aria-pressed]').count(), 1);

@@ -32,6 +32,9 @@ const list = (occ, o) => occ.length ? `<ul class="list">${occ.map(x => occRow(x,
 const meter = (label, value, pct, c) => `<div class="meter"><div><span>${label}</span><b>${value}</b></div><div class="bar" style="--c:${c}"><i style="width:${Math.min(100, Math.max(0, pct))}%"></i></div></div>`;
 const demoBar = () => S.samples && !narrow.matches ? `<p class="tip">${t("demoOn")} <button class="link" data-act="demoOff">${t("demoOff")}</button></p>` : "";
 
+const pic = o => { const k = iconKey(o); return k ? glyph(k) : catGlyph(o.category); };
+/** Una fila di icone piccole; quelle che non ci stanno diventano «+3». */
+const minis = (p, max) => `<span class="minis">${(p.length > max ? p.slice(0, max - 1) : p).map(o => `<i class="mini" style="${tint(o)}">${pic(o)}</i>`).join("")}${p.length > max ? `<i class="mini more">+${p.length - max + 1}</i>` : ""}</span>`;
 function monthGrid(r, dots) {
   const lead = (new Date(r.from + "T00:00:00Z").getUTCDay() + 6) % 7, by = {}, tr = {};
   for (const o of r.occurrences) (by[o.due] ??= []).push(o);
@@ -40,7 +43,9 @@ function monthGrid(r, dots) {
   for (let d = r.from; d <= r.to; d = addDays(d, 1)) {
     const p = by[d] || [], n = p.length + (tr[d]?.length || 0), cls = `day ${n ? "pay" : ""} ${d === S.today ? "today" : ""} ${p.some(o => o.status === "overdue") ? "overdue" : ""}`;
     const label = `${fmt(d)}${p.length ? ": " + p.map(o => `${o.name} ${money(o.amount)}${o.status === "overdue" ? " " + t("b_overdue") : ""}`).join(", ") : ""}${tr[d] ? " " + tr[d].map(x => t("trial", x.name)).join(", ") : ""}`;
-    h += `<button class="${cls}" ${p.length ? `style="${tint(p[0])}"` : ""} data-act="day" data-date="${d}" aria-label="${esc(label)}">${+d.slice(8)}${dots ? "" : p.slice(0, 3).map(o => `<em style="--c:${color(o.category)}">${esc(o.name)}</em>`).join("")}${p[0] ? `<span class="logo1">${iconKey(p[0]) ? glyph(iconKey(p[0])) : catGlyph(p[0].category)}</span>` : ""}<span class="dots">${p.slice(1, 5).map(o => `<i style="${tint(o)}"></i>`).join("")}</span></button>`;
+    // Un servizio solo riempie il giorno; se sono di più, ognuno ha la sua icona.
+    const names = dots ? "" : p.slice(0, 3).map(o => `<em style="${tint(o)}">${pic(o)}${esc(o.name)}</em>`).join("");
+    h += `<button class="${cls} ${p.length > 1 ? "many" : ""}" ${p.length === 1 ? `style="${tint(p[0])}"` : ""} data-act="day" data-date="${d}" aria-label="${esc(label)}">${+d.slice(8)}${names}${p.length === 1 ? `<span class="logo1">${pic(p[0])}</span>` : p.length ? minis(p, 4) : ""}</button>`;
   }
   return `<div class="cal ${dots ? "" : "month"}">${h}</div>`;
 }
@@ -89,7 +94,7 @@ const V = {
       day: () => trials() + list(r.occurrences, { date: false }),
       week: () => `<div class="week list">${[...Array(7)].map((_, i) => { const d = addDays(r.from, i), p = r.occurrences.filter(o => o.due === d); return `<div><h3 class="${d === S.today ? "today" : ""}">${fmt(d, { weekday: "short", day: "numeric" })}</h3>${trials(d)}${p.length ? list(p, { date: false }) : ""}</div>`; }).join("")}</div>`,
       month: () => monthGrid(r, false),
-      year: () => `<div class="year">${[...Array(12)].map((_, i) => { const d = addMonths(r.from, i), p = r.occurrences.filter(o => o.due.slice(0, 7) === d.slice(0, 7)), out = p.filter(o => o.flow === "out").reduce((s, o) => s + o.amount, 0); return `<button data-act="month" data-date="${d}">${fmt(d, { month: "long" })}<b>${money(out)}</b><small>${p.length}</small></button>`; }).join("")}</div>`,
+      year: () => `<div class="year">${[...Array(12)].map((_, i) => { const d = addMonths(r.from, i), p = r.occurrences.filter(o => o.due.slice(0, 7) === d.slice(0, 7)), out = p.filter(o => o.flow === "out").reduce((s, o) => s + o.amount, 0); const one = [...new Map(p.map(o => [o.item, o])).values()]; return `<button data-act="month" data-date="${d}">${fmt(d, { month: "long" })}<b>${money(out)}</b>${minis(one, innerHeight > 700 ? 8 : 4)}</button>`; }).join("")}</div>`,
     }[view.cal]();
     return `<div class="head"><h1>${title}</h1><div class="tools"><button data-act="calMove" data-n="-1" aria-label="${t("prev")}">‹</button><button data-act="calToday">${t("goToday")}</button><button data-act="calMove" data-n="1" aria-label="${t("next")}">›</button></div></div>
       <div class="seg" role="group">${["day", "week", "month", "year"].map(k => `<button data-act="calView" data-k="${k}" aria-pressed="${view.cal === k}">${t("v" + k)}</button>`).join("")}</div>

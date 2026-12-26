@@ -45,7 +45,6 @@ li.row{min-height:60px}ul>li:last-child.row,ul>li:last-child>.row{border-bottom:
 .day{min-height:50px;border:0;border-radius:11px;padding:4px;font-size:14px;font-weight:500;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--soft);overflow:hidden;position:relative}
 .hero .day{background:var(--card);color:var(--ink)}.day.pay,.hero .day.pay{font-weight:750;background:var(--c,var(--accent));color:var(--on-c,var(--on-accent))}.day.pay:hover{filter:brightness(1.12)}.day.today{box-shadow:0 0 0 3px var(--today)}
 .logo1{display:grid;margin-block:auto}.logo1 .ico{width:22px;height:22px}.day.overdue::after{content:"!";position:absolute;bottom:3px;right:3px;width:15px;height:15px;border-radius:50%;background:#fff;color:#be123c;font-size:12px;line-height:15px;font-weight:800;text-align:center}
-.dots{display:flex;gap:3px;margin-top:auto;margin-bottom:3px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px #fff}
 .month .day{min-height:64px}.day em{display:none}
 .week{display:grid;gap:12px}.week h3{border-bottom:2px solid var(--line);padding-bottom:4px}.week h3.today{border-color:var(--today)}
 .year{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.year button{display:block;text-align:start;padding:12px 14px;font-weight:400}.year b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
@@ -76,7 +75,7 @@ details{border-top:1px solid var(--line);padding-top:6px}summary{min-height:44px
  nav button{flex:none;flex-direction:row;gap:12px;min-height:46px;padding:8px 12px;border-radius:10px;font-size:15px}nav button[aria-current]{background:color-mix(in srgb,var(--accent) 26%,var(--card));color:var(--ink);box-shadow:inset 3px 0 var(--accent)}
  main{padding:0 32px 48px}.hero{margin-top:24px;padding:28px;grid-template-columns:4fr 5fr;gap:40px;align-items:center}section{padding:20px 22px}
  .grid,.cols{grid-template-columns:1fr 1fr;gap:20px}.wide{grid-column:1/-1}
- .month .day{min-height:92px;align-items:stretch;text-align:start}.month .day em{display:block;font-style:normal;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#0003;border-radius:5px;padding-inline:5px}.month .dots{display:none}
+ .month .day{min-height:92px;align-items:stretch;text-align:start}.month .day em{display:block;font-style:normal;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--c);color:var(--on-c);border-radius:6px;padding:1px 5px}.month .day em .ico{width:13px;height:13px;vertical-align:-2px;margin-inline-end:4px}
  .week{grid-template-columns:repeat(7,minmax(0,1fr))}.week .row{flex-wrap:wrap;gap:4px}.week .mark{display:none}#toast{bottom:24px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -122,6 +121,10 @@ nav button[aria-current] svg{color:var(--on-accent);background:linear-gradient(1
 .icons button{border-color:transparent;background:none;padding:6px 2px;min-height:80px;display:flex;flex-direction:column;align-items:center;gap:4px}.icons button[aria-pressed]{background:var(--soft);border-color:var(--link)}
 .icons small{color:var(--ink);font-size:11px;line-height:13px;text-align:center;overflow-wrap:anywhere;max-height:26px;overflow:hidden;flex:none;max-width:100%}
 .item .in{color:color-mix(in srgb,var(--good) 55%,var(--ink))}
-@media(min-width:900px){.month .logo1{display:none}}
-@media(max-width:899px) and (max-height:700px){.logo1 .ico{width:18px;height:18px}.day{gap:0;padding:3px}.dots{margin-bottom:1px}}
+@media(min-width:900px){.month .logo1,.month .minis{display:none}.month .day.pay{background:var(--soft);color:var(--ink)}}
+@media(max-width:899px) and (max-height:700px){.logo1 .ico{width:18px;height:18px}.day{gap:0;padding:3px}}
 .item .badge.kind{background:var(--card)}
+.minis{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;align-content:center;margin-block:auto}.mini{width:19px;height:19px;border-radius:6px;display:grid;place-items:center;flex:none;background:var(--c);color:var(--on-c);box-shadow:0 0 0 1px #ffffff2e;font-style:normal}.mini .ico{width:13px;height:13px;stroke-width:2.4}.mini.more{background:var(--ink);color:var(--bg);font-size:10px;font-weight:800;box-shadow:none}
+.day.pay.many,.hero .day.pay.many{background:color-mix(in srgb,var(--accent) 34%,var(--card));color:var(--ink)}.year .minis{justify-content:flex-start;margin-block:5px 0}.cal .many .minis{max-width:44px}
+@media(max-width:899px){.cal .minis{gap:2px}.cal .mini{width:17px;height:17px}.cal .day{line-height:1.15;padding:4px 3px}}
+@media(max-width:899px) and (max-height:700px){.cal .mini{width:15px;height:15px;border-radius:5px}.cal .mini .ico{width:11px;height:11px}.cal .mini.more{font-size:9px}.cal .day{padding:2px}}
